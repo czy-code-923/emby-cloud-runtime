@@ -57,6 +57,34 @@ func TestJianweiPointsListedCardsRemainVisibleToAdminAndWrongPurpose(t *testing.
 			t.Fatal("listed identity cards were hidden", listed)
 		}
 	}
+	req := httptest.NewRequest("GET", "/api/v2/miniapp/member-services", nil)
+	req = req.WithContext(context.WithValue(req.Context(), principalKey, principal{User: normal}))
+	response := httptest.NewRecorder()
+	a.handleMemberServices(response, req, nil)
+	var serviceResponse struct {
+		Data struct {
+			Items []struct {
+				ID     string   `json:"id"`
+				Points bool     `json:"points_enabled"`
+				Lines  []string `json:"lines"`
+			} `json:"items"`
+		} `json:"data"`
+	}
+	if e = json.Unmarshal(response.Body.Bytes(), &serviceResponse); e != nil {
+		t.Fatal(e)
+	}
+	visibleLink := false
+	for _, v := range serviceResponse.Data.Items {
+		if v.ID == "white-cinema" {
+			visibleLink = v.Points
+			if len(v.Lines) > 0 {
+				t.Fatal("unowned identity disclosed lines")
+			}
+		}
+	}
+	if !visibleLink {
+		t.Fatal("Mini App omitted catalog-backed points entry")
+	}
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		json.NewDecoder(r.Body).Decode(&body)

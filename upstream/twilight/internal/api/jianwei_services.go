@@ -234,6 +234,7 @@ func (a *App) handleMemberServices(w http.ResponseWriter, r *http.Request, _ Par
 	grants := a.store().ServiceGrants(u.UID)
 	items := []map[string]any{}
 	now := time.Now().Unix()
+	products := a.store().ShopConfiguration().Products
 	for _, v := range a.store().Services().Items {
 		if !v.Enabled && grants[v.ID] == 0 && !(store.FullMediaAccess(u, now) && len(v.Lines) > 0) {
 			continue
@@ -243,7 +244,13 @@ func (a *App) handleMemberServices(w http.ResponseWriter, r *http.Request, _ Par
 		if access {
 			lines = v.Lines
 		}
-		items = append(items, map[string]any{"id": v.ID, "name": v.Name, "title": store.ServiceTitle(v), "access": access, "until": grants[v.ID], "included": store.FullMediaAccess(u, now), "lines": lines, "library_count": len(v.LibraryIDs), "points_enabled": v.PointsEnabled, "registered": grants[v.ID] != 0, "register_enabled": v.Enabled && v.RegisterEnabled, "renew_enabled": v.Enabled && v.RenewEnabled, "enabled": v.Enabled})
+		pointsListed := v.Enabled && v.PointsEnabled
+		for _, p := range products {
+			if v.Enabled && p.ServiceID == v.ID && p.PointsEnabled && (p.Kind == 1 && v.RegisterEnabled || p.Kind == 2 && v.RenewEnabled) {
+				pointsListed = true
+			}
+		}
+		items = append(items, map[string]any{"id": v.ID, "name": v.Name, "title": store.ServiceTitle(v), "access": access, "until": grants[v.ID], "included": store.FullMediaAccess(u, now), "lines": lines, "library_count": len(v.LibraryIDs), "points_enabled": pointsListed, "registered": grants[v.ID] != 0, "register_enabled": v.Enabled && v.RegisterEnabled, "renew_enabled": v.Enabled && v.RenewEnabled, "enabled": v.Enabled})
 	}
 	ok(w, "OK", map[string]any{"items": items})
 }
