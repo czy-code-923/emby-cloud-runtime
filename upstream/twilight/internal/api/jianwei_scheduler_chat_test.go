@@ -188,3 +188,37 @@ func TestJianweiSchedulerExpiredIndependentIdentityKeepsRenewalAccount(t *testin
 		t.Fatal("expired class destroyed the account needed for renewal")
 	}
 }
+
+func TestJianweiSchedulerRemindersFollowEachIdentityAndWhitelist(t *testing.T) {
+	a := newTestApp(t)
+	now := time.Now().Unix()
+	u, e := a.store().CreateUser(store.User{Username: "multi-reminder", Role: store.RoleNormal, Active: true, EmbyID: "multi", ExpiredAt: now + 60*86400})
+	if e != nil {
+		t.Fatal(e)
+	}
+	items := a.store().Services().Items
+	items[0].Enabled, items[0].LibraryIDs, items[0].Lines = true, []string{"music"}, []string{"https://music.test"}
+	if e = a.store().SaveServices(items, 0); e != nil {
+		t.Fatal(e)
+	}
+	if e = a.store().SetServiceIdentity(u.UID, 1, "music", 2, 0, now); e != nil {
+		t.Fatal(e)
+	}
+	periods := a.expiringMediaIdentities(u, now, now+3*86400)
+	if len(periods) != 1 || periods[0].ID != "music" {
+		t.Fatal("primary date masked independent expiry", periods)
+	}
+	u.Role, u.WhitelistUntil = store.RoleWhitelist, now+86400
+	periods = a.expiringMediaIdentities(u, now, now+3*86400)
+	if len(periods) != 1 || periods[0].ID != "whitelist" {
+		t.Fatal("white got redundant lower identity reminder", periods)
+	}
+	u.WhitelistUntil = 0
+	if len(a.expiringMediaIdentities(u, now, now+3*86400)) != 0 {
+		t.Fatal("permanent white reminder")
+	}
+	u.Role = store.RoleAdmin
+	if len(a.expiringMediaIdentities(u, now, now+100*86400)) != 0 {
+		t.Fatal("admin expiry reminder")
+	}
+}

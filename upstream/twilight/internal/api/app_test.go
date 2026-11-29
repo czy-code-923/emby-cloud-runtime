@@ -3919,6 +3919,8 @@ func TestRunTelegramBotReusesVerifiedIdentityAcrossPolls(t *testing.T) {
 				cancel()
 			}
 			_, _ = w.Write([]byte(`{"ok":true,"result":[]}`))
+		case "/bot123:ABC/setMyCommands", "/bot123:ABC/setChatMenuButton":
+			_, _ = w.Write([]byte(`{"ok":true,"result":true}`))
 		default:
 			t.Errorf("unexpected Telegram path: %s", r.URL.Path)
 			_, _ = w.Write([]byte(`{"ok":false}`))

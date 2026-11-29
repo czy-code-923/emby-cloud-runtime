@@ -144,7 +144,7 @@ function renderSummaryChips(t: TFunc, summary: SchedulerJobRun["summary"]) {
 
 function describeTriggerSpec(t: TFunc, spec: SchedulerTriggerSpec | undefined | null): string {
   if (!spec) return "—";
-  if (spec.type === "manual") return t("adminScheduler.triggerManualOnly");
+  if (spec.type === "manual" || spec.type === "disabled") return t("adminScheduler.triggerManualOnly");
   if (spec.type === "cron_daily") {
     const hh = String(spec.hour).padStart(2, "0");
     const mm = String(spec.minute).padStart(2, "0");
@@ -158,16 +158,17 @@ function describeTriggerSpec(t: TFunc, spec: SchedulerTriggerSpec | undefined | 
 
 function intervalUnits(t: TFunc) {
   return [
-    { value: "minutes", label: t("adminScheduler.unitMinutes"), multiplier: 60 },
+    { value: "seconds", label: t("schedulerCheck.unitSeconds"), multiplier:1 },
+ { value: "minutes", label: t("adminScheduler.unitMinutes"), multiplier: 60 },
     { value: "hours", label: t("adminScheduler.unitHours"), multiplier: 3600 },
   ] as const;
 }
-type IntervalUnit = "minutes" | "hours";
-const INTERVAL_MULTIPLIER: Record<IntervalUnit, number> = { minutes: 60, hours: 3600 };
+type IntervalUnit = "seconds" | "minutes" | "hours";
+const INTERVAL_MULTIPLIER: Record<IntervalUnit, number> = { seconds:1, minutes: 60, hours: 3600 };
 
 function secondsToUnit(seconds: number): { value: number; unit: IntervalUnit } {
   if (seconds > 0 && seconds % 3600 === 0) return { value: seconds / 3600, unit: "hours" };
-  return { value: Math.max(1, Math.round(seconds / 60)), unit: "minutes" };
+  if(seconds%60===0)return {value:seconds/60,unit:"minutes"};return {value:Math.max(30,seconds),unit:"seconds"};
 }
 
 interface ScheduleEditorProps {
@@ -251,7 +252,7 @@ function ScheduleEditor({ job, timezone, open, onOpenChange, onSaved }: Schedule
     if (!open || !job) return;
     const spec = job.trigger_spec;
     const rp = job.runtime_params || {};
-    if (spec.type === "manual") {
+    if (spec.type === "manual" || spec.type === "disabled") {
       setType("manual");
       setHour(0);
       setMinute(0);
@@ -303,8 +304,8 @@ function ScheduleEditor({ job, timezone, open, onOpenChange, onSaved }: Schedule
       } else {
         const multiplier = INTERVAL_MULTIPLIER[intervalUnit];
         const seconds = Math.trunc(intervalValue * multiplier);
-        if (seconds < 60) {
-          toast({ title: t("adminScheduler.intervalTooShortTitle"), description: t("adminScheduler.intervalTooShortDescription"), variant: "destructive" });
+        if (seconds < 30) {
+          toast({ title: t("adminScheduler.intervalTooShortTitle"), description: t("schedulerCheck.minimumInterval"), variant: "destructive" });
           return;
         }
         if (seconds > 7 * 86400) {

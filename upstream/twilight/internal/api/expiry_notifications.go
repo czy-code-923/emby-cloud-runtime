@@ -21,15 +21,26 @@ func (a *App) sendExpiryReminders(ctx context.Context, days int) map[string]any 
 			aborted = "context_canceled"
 			break
 		}
-		if !u.Active || u.ExpiredAt <= now || u.ExpiredAt > deadline {
+		periods := a.expiringMediaIdentities(u, now, deadline)
+		if len(periods) == 0 {
 			continue
 		}
-		remaining := u.ExpiredAt - now
-		users = append(users, map[string]any{"uid": u.UID, "username": u.Username, "telegram_id": nullableInt(u.TelegramID), "expired_at": u.ExpiredAt, "remaining_seconds": remaining, "remaining_str": formatSeconds(remaining)})
+		end := periods[0].Until
+		for _, v := range periods {
+			if v.Until < end {
+				end = v.Until
+			}
+		}
+		remaining := end - now
+		users = append(users, map[string]any{"uid": u.UID, "username": u.Username, "telegram_id": nullableInt(u.TelegramID), "expired_at": end, "identities": periods, "remaining_seconds": remaining, "remaining_str": formatSeconds(remaining)})
 		if !a.cfg().NotificationEnabled {
 			continue
 		}
-		text := fmt.Sprintf("%s，您的账号将在 %s 后到期，请及时续期。", u.Username, formatSeconds(remaining))
+		text := firstNonEmpty(a.cfg().AppName, "见微 Emby") + " · 权益到期提醒\n"
+		for _, v := range periods {
+			text += fmt.Sprintf("\n· 🎟 %s | %s 后到期", v.Title, formatSeconds(v.Until-now))
+		}
+		text += "\n\n请使用对应身份的续期卡；其他有效权益保持不变。"
 		delivered := false
 		var telegramErr error
 		if a.cfg().ExpiryNotifyTelegramEnabled && a.telegramAvailable() && u.TelegramID != 0 && u.ExpiryTelegramNotificationsEnabled() {

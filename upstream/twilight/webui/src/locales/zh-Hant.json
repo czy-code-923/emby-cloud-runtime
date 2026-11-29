@@ -4284,5 +4284,21 @@
     "accountOverview": "我的觀影帳戶",
     "redeemBoundary": "卡碼僅限本人及所選身分使用。續期保留原剩餘時長，其他身分的線路、期限和權限不變。",
     "cashListed": "在發卡商店上架"
+  },
+  "schedulerCheck": {
+    "title": "群組與頻道巡檢",
+    "hint": "每小時自動檢查綁定目標與機器人權限；唯讀檢查，不發訊息、不停用或踢出使用者。",
+    "check": "立即檢查",
+    "waiting": "檢查已排隊，請稍候",
+    "never": "尚未檢查，請點擊立即檢查",
+    "group": "群組",
+    "channel": "頻道",
+    "ok": "正常",
+    "unavailable": "無法存取",
+    "permission_missing": "權限不足",
+    "type_mismatch": "綁定類型錯誤",
+    "unitSeconds": "秒",
+    "minimumInterval": "最短間隔為30秒；觀影採樣建議保留30秒。",
+    "viewHistory": "查看任務歷史與排程"
   }
 }

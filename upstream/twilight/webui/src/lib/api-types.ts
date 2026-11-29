@@ -1260,7 +1260,8 @@ export interface SchedulerJobRun {
 export type SchedulerTriggerSpec =
   | { type: "cron_daily"; hour: number; minute: number }
   | { type: "interval"; seconds: number }
-  | { type: "manual" };
+  | { type: "manual" }
+  | { type: "disabled" };
 
 export type SchedulerSchedulePayload = SchedulerTriggerSpec & {
   expected_revision?: number;

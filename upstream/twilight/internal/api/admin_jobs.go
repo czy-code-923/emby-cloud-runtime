@@ -244,6 +244,11 @@ func (a *App) enforceTelegramMembershipWithOptions(ctx context.Context, opts tel
 		if disabledRemote, err := a.disableRemoteEmbyForWebState(sideCtx, updated); err == nil && disabledRemote {
 			result["emby_disabled"] = int(numeric(result["emby_disabled"])) + 1
 			embyDisabledNow = true
+		} else if err != nil {
+			result["failed"] = int(numeric(result["failed"])) + 1
+			if len(logs) < 50 {
+				logs = append(logs, fmt.Sprintf("Emby disable pending reconciliation uid=%d", updated.UID))
+			}
 		}
 		a.sessions().DeleteUser(sideCtx, updated.UID)
 		result["disabled"] = int(numeric(result["disabled"])) + 1

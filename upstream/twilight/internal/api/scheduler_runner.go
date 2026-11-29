@@ -279,7 +279,7 @@ func (a *App) runSchedulerJob(r *http.Request, jobID string) (map[string]any, []
 			if err := r.Context().Err(); err != nil {
 				return map[string]any{"success": false, "terminated": true, "expiring": count, "days": days}, []string{"job terminated"}, err
 			}
-			if u.Active && u.ExpiredAt > now && u.ExpiredAt <= deadline {
+			if len(a.expiringMediaIdentities(u, now, deadline)) > 0 {
 				count++
 			}
 		}
@@ -571,6 +571,7 @@ func (a *App) runSchedulerJob(r *http.Request, jobID string) (map[string]any, []
 		deleted := 0
 		failed := 0
 		skippedPending := 0
+		skippedEntitlements := 0
 		deletedUsers := []map[string]any{}
 		for _, u := range a.store().ListUsers() {
 			if r.Context().Err() != nil {
@@ -598,15 +599,20 @@ func (a *App) runSchedulerJob(r *http.Request, jobID string) (map[string]any, []
 			if threshold > 0 && registered > threshold {
 				continue
 			}
+			if !a.store().AutomaticUserCleanupEligible(u.UID, threshold, preserveTG) {
+				skippedEntitlements++
+				continue
+			}
 			candidates++
 			if dryRun {
 				continue
 			}
 			sideCtx, cancel := schedulerSideEffectContext(r.Context())
-			if err := a.deleteLocalUser(sideCtx, u); err != nil {
+			if err := a.store().DeleteUserAutomatically(u.UID, threshold, preserveTG); err != nil {
 				cancel()
 				failed++
 			} else {
+				a.sessions().DeleteUser(sideCtx, u.UID)
 				cancel()
 				deleted++
 				if len(deletedUsers) < auditUIDListLimit {
@@ -623,7 +629,7 @@ func (a *App) runSchedulerJob(r *http.Request, jobID string) (map[string]any, []
 				"users":      deletedUsers,
 			})
 		}
-		return map[string]any{"success": failed == 0 && r.Context().Err() == nil, "enabled": true, "candidates": candidates, "deleted": deleted, "failed": failed, "dry_run": dryRun, "days": days, "days_threshold": days, "preserve_tg_bound": preserveTG, "skipped_pending_emby": skippedPending}, []string{fmt.Sprintf("processed %d no-Emby web users; %d deleted, %d failed", candidates, deleted, failed)}, r.Context().Err()
+		return map[string]any{"success": failed == 0 && r.Context().Err() == nil, "enabled": true, "candidates": candidates, "deleted": deleted, "failed": failed, "dry_run": dryRun, "days": days, "days_threshold": days, "preserve_tg_bound": preserveTG, "skipped_pending_emby": skippedPending, "skipped_entitlements": skippedEntitlements}, []string{fmt.Sprintf("processed %d no-Emby web users; %d deleted, %d failed, %d retained for points, orders or identity history", candidates, deleted, failed, skippedEntitlements)}, r.Context().Err()
 	case "cleanup_pending_emby_entitlements":
 		ignoreEnabled := jobParamBool(params, "ignore_enabled_flag", false)
 		enabled := jobParamBool(params, "enabled", jobParamBool(params, "auto_enabled", a.cfg().AutoCleanupPendingEmby))
@@ -647,7 +653,7 @@ func (a *App) runSchedulerJob(r *http.Request, jobID string) (map[string]any, []
 			if err := r.Context().Err(); err != nil {
 				return map[string]any{"success": false, "terminated": true, "candidates": candidates, "cleared": cleared, "failed": failed, "dry_run": dryRun}, []string{"job terminated"}, err
 			}
-			if a.userIsProtected(u) || u.EmbyID != "" || !u.PendingEmby || a.store().FinancialLiability(u.UID) {
+			if a.userIsProtected(u) || u.EmbyID != "" || !u.PendingEmby || a.store().FinancialLiability(u.UID) || len(a.store().ServiceGrants(u.UID)) > 0 {
 				continue
 			}
 			grantedAt := u.PendingEmbyGrantedAt
@@ -688,7 +694,7 @@ func (a *App) runSchedulerJob(r *http.Request, jobID string) (map[string]any, []
 			BreakerPercent:     clamp(jobParamInt(params, "breaker_percent", a.cfg().TelegramMembershipBreakerPercent), 0, 100),
 			BreakerMax:         max(jobParamInt(params, "breaker_max", a.cfg().TelegramMembershipBreakerMax), 0),
 		})
-		result["success"] = err == nil
+		result["success"] = err == nil && numeric(result["failed"]) == 0 && numeric(result["rejoined_emby_enable_failed"]) == 0
 		return result, logs, err
 	case "check_telegram_bindings":
 		seen := map[int64]int64{}

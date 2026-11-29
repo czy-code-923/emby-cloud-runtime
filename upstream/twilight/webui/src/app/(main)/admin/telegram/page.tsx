@@ -1,5 +1,6 @@
 "use client";
 
+import {TelegramChatHealth} from "@/components/admin/telegram-chat-health";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import Link from "next/link";
@@ -99,6 +100,7 @@ export default function AdminTelegramPage() {
         {identityError?<p role="alert">{identityError}</p>:<><p className="font-medium">{identity?.bot.username?`@${identity.bot.username}`:identity?.bot.configured?t("jianwei.verifyPending"):t("jianwei.noBotToken")}</p><div className="flex flex-wrap gap-2"><Badge variant="outline">{identity?.bot.configured?t("jianwei.tokenSaved"):t("jianwei.noBotToken")}</Badge><Badge variant={identity?.bot.ok?"success":"secondary"}>{identity?.bot.ok?t("jianwei.identityVerified"):t("jianwei.verifyPending")}</Badge><Badge variant={identity?.runtime.polling?"success":"secondary"}>{identity?.runtime.polling?t("jianwei.polling"):t("jianwei.pollingStopped")}</Badge></div><p className="text-sm text-muted-foreground">{t("jianwei.autoBindHint")}</p></>}
         <div className="space-y-3 border-t pt-4"><p className="text-sm text-muted-foreground">{t("jianwei.menuHint")}</p><p className="break-all text-sm">{identity?.mini_app_url||t("jianwei.menuNotPublished")}</p><Label htmlFor="menu-password">{t("network.currentPassword")}</Label><div className="flex flex-col gap-3 sm:flex-row"><Input id="menu-password" type="password" autoComplete="current-password" value={menuPassword} onChange={event=>setMenuPassword(event.target.value)} disabled={publishingMenu}/><Button disabled={publishingMenu||!menuPassword||!identity?.bot.ok} onClick={()=>void publishMenu()}>{t("jianwei.publishMenu")}</Button></div></div>
       </CardContent></Card>
+      <TelegramChatHealth/>
       <Card>
         <CardContent className="space-y-4 p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

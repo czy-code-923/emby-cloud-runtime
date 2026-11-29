@@ -4284,5 +4284,21 @@
     "accountOverview": "MY MEDIA ACCOUNT",
     "redeemBoundary": "The code belongs to your selected identity. Renewal preserves remaining time and leaves other identities unchanged.",
     "cashListed": "List in cash shop"
+  },
+  "schedulerCheck": {
+    "title": "Group and channel health",
+    "hint": "Hourly read-only checks of targets and bot rights. No messages or member changes.",
+    "check": "Check now",
+    "waiting": "Check queued; please wait",
+    "never": "No results yet; run a check",
+    "group": "Group",
+    "channel": "Channel",
+    "ok": "Healthy",
+    "unavailable": "Unavailable",
+    "permission_missing": "Missing rights",
+    "type_mismatch": "Wrong target type",
+    "unitSeconds": "Seconds",
+    "minimumInterval": "The minimum interval is 30 seconds; keep viewing samples at 30 seconds.",
+    "viewHistory": "Task history and schedule"
   }
 }

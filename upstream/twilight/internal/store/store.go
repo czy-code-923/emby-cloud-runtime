@@ -3057,12 +3057,25 @@ func (s *Store) BindUserEmbyAtomicWithUpdate(uid int64, embyID, embyUsername str
 // 漏一处会留下"幽灵关联"：例如设备指纹被旧 UID 占住，新建同名用户登录
 // 时会被错误识别为"老设备已信任"。这条函数是用户生命周期的最终清算点。
 func (s *Store) DeleteUser(uid int64) error {
+	return s.deleteUser(uid, nil)
+}
+
+// Automatic removal rechecks idle age and all valuable state in the same CAS
+// transaction as deletion. A points award or purchase racing the job is safe.
+func (s *Store) DeleteUserAutomatically(uid, before int64, preserveTelegram bool) error {
+	return s.deleteUser(uid, &automaticUserCleanup{before: before, preserveTelegram: preserveTelegram})
+}
+
+func (s *Store) deleteUser(uid int64, automatic *automaticUserCleanup) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	const maxAttempts = 8
 	for attempt := 0; ; attempt++ {
 		if err := s.refreshLocked(); err != nil {
 			return err
+		}
+		if automatic != nil && !s.automaticUserCleanupEligibleLocked(uid, *automatic) {
+			return ErrConflict
 		}
 		previous, err := s.snapshotStateLocked()
 		if err != nil {

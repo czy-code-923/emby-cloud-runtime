@@ -1280,5 +1280,21 @@
     "accountOverview": "我的观影账户",
     "redeemBoundary": "卡码仅限本人及所选身份使用。续期保留原剩余时长，其他身份的线路、期限和权限不变。",
     "cashListed": "在发卡商店上架"
+  },
+  "schedulerCheck": {
+    "title": "群组与频道巡检",
+    "hint": "每小时自动检查绑定目标与机器人权限；只读检查，不发消息、不停用或踢出用户。",
+    "check": "立即检查",
+    "waiting": "检查已排队，请稍候",
+    "never": "尚未检查，请点击立即检查",
+    "group": "群组",
+    "channel": "频道",
+    "ok": "正常",
+    "unavailable": "无法访问",
+    "permission_missing": "权限不足",
+    "type_mismatch": "绑定类型错误",
+    "unitSeconds": "秒",
+    "minimumInterval": "最短间隔为30秒；观影采样建议保留30秒。",
+    "viewHistory": "查看任务历史与排程"
   }
 }
