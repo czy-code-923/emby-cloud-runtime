@@ -294,7 +294,7 @@ func (a *App) handleMediaGatewayAccess(w http.ResponseWriter, r *http.Request, _
 	}
 	devices, streams := mediaLimits(a.cfg(), u)
 	stamp := fmt.Sprintf("%d:%d:%v:%s:%v", u.UID, streams, a.cfg().MediaLimitsEnabled, a.servicePolicyStamp(u), embyAccessExpired(u))
-	if (a.cfg().MediaLimitsEnabled || u.MediaPolicyManaged || a.store().Services().Revision > 0) && entry.policyStamp != stamp {
+	if (a.cfg().MediaLimitsEnabled || u.MediaPolicyManaged || a.store().Services().Revision > 0 || a.store().PlaybackRoutes().Revision > 0 || store.FullMediaAccess(u, time.Now().Unix())) && entry.policyStamp != stamp {
 		if err := a.applyMediaStreamLimit(ctx, u); err != nil {
 			fail(w, 503, "播放策略正在同步，请稍后重试")
 			return

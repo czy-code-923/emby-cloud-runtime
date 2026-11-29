@@ -295,7 +295,7 @@ func renewExpiryAndReactivate(u *store.User, newExpiredAt int64) {
 // local Emby binding. Registration, whitelist, and invite codes intentionally
 // do not use this guard because they grant a pending Emby entitlement.
 func validateSelfServiceRenewalTarget(u store.User) error {
-	if strings.TrimSpace(u.EmbyID) == "" || u.PendingEmby {
+	if strings.TrimSpace(u.EmbyID) == "" || u.PendingEmby || u.MainMembershipMissing {
 		return store.ErrEmbyRequired
 	}
 	return nil

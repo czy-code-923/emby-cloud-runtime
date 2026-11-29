@@ -125,8 +125,8 @@ func TestJianweiServiceConfigurationRejectsAmbiguousLibrariesAndDoesNotReserveAc
 	items := s.Services().Items
 	items[0].LibraryIDs = []string{"same"}
 	items[1].LibraryIDs = []string{"same"}
-	if s.SaveServices(items, 0) == nil {
-		t.Fatal("duplicate library ownership")
+	if e := s.SaveServices(items, 0); e != nil {
+		t.Fatal("shared library across independent identities rejected", e)
 	}
 	items = s.Services().Items
 	items[0].Lines = []string{"https://same.example.test"}

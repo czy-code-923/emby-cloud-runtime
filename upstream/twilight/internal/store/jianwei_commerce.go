@@ -247,10 +247,10 @@ func (s *Store) CreateShopOrder(uid int64, id, productID, requestKey string, rev
 			if product.Kind == 3 && ShopPurchaseProtected(u) {
 				return ErrInvalid
 			}
-			if product.Kind == 1 && (u.EmbyID != "" || u.PendingEmby || u.EmbyGrantLocked) {
+			if product.Kind == 1 && !u.MainMembershipMissing && (u.EmbyID != "" || u.PendingEmby || u.EmbyGrantLocked) {
 				return ErrConflict
 			}
-			if product.Kind == 2 && (u.EmbyID == "" || u.Role == RoleAdmin || u.ExpiredAt < 0) {
+			if product.Kind == 2 && (u.MainMembershipMissing || u.EmbyID == "" || u.Role == RoleAdmin || u.ExpiredAt < 0) {
 				return ErrInvalid
 			}
 		}
@@ -273,7 +273,7 @@ func (s *Store) CreateShopOrder(uid int64, id, productID, requestKey string, rev
 		if pending >= 2 || (product.Stock >= 0 && reserved+sold >= product.Stock) {
 			return ErrConflict
 		}
-		if product.ServiceID == "" && (product.Kind == 1 || (product.Kind == 3 && u.EmbyID == "")) && limit > 0 && s.embyOccupancyLocked(EmbyOccupancyOptions{CountActiveUsers: countActive, ExcludeUID: uid}) >= limit {
+		if u.EmbyID == "" && !u.PendingEmby && (product.Kind == 1 || product.ServiceID == "" && product.Kind == 3) && limit > 0 && s.embyOccupancyLocked(EmbyOccupancyOptions{CountActiveUsers: countActive, ExcludeUID: uid}) >= limit {
 			return ErrEmbyCapacityReached
 		}
 		if _, exists := s.state.ShopOrders[id]; exists {
@@ -393,7 +393,7 @@ func (s *Store) ConfirmShopPayment(id string, revision, admin, received, paidAt 
 		if o.Product.ServiceID == "" && o.Product.Kind == 3 && ShopPurchaseProtected(u) {
 			ready = false
 		}
-		if o.Product.ServiceID == "" && o.Product.Kind == 2 && (u.Role == RoleAdmin || u.ExpiredAt < 0) {
+		if o.Product.ServiceID == "" && o.Product.Kind == 2 && (u.MainMembershipMissing || u.Role == RoleAdmin || u.ExpiredAt < 0) {
 			ready = false
 		}
 		// Recheck stock after a late payment lost its reservation. A paid hold
@@ -415,9 +415,12 @@ func (s *Store) ConfirmShopPayment(id string, revision, admin, received, paidAt 
 		}
 		if o.Product.ServiceID != "" {
 			ready = ready && s.serviceShopEligibleLocked(u, o.Product, time.Now().Unix())
+			if u.EmbyID == "" && !u.PendingEmby && limit > 0 && s.embyOccupancyLocked(EmbyOccupancyOptions{CountActiveUsers: countActive, ExcludeShopOrder: id, ExcludeUID: o.UID}) >= limit {
+				ready = false
+			}
 		} else if o.Product.Kind == 1 || (o.Product.Kind == 3 && u.EmbyID == "" && !u.PendingEmby) {
-			ready = ready && u.EmbyID == "" && !u.PendingEmby && !u.EmbyGrantLocked
-			if limit > 0 && s.embyOccupancyLocked(EmbyOccupancyOptions{CountActiveUsers: countActive, ExcludeShopOrder: id, ExcludeUID: o.UID}) >= limit {
+			ready = ready && (u.MainMembershipMissing || u.EmbyID == "" && !u.PendingEmby && !u.EmbyGrantLocked)
+			if u.EmbyID == "" && !u.PendingEmby && limit > 0 && s.embyOccupancyLocked(EmbyOccupancyOptions{CountActiveUsers: countActive, ExcludeShopOrder: id, ExcludeUID: o.UID}) >= limit {
 				ready = false
 			}
 		} else {

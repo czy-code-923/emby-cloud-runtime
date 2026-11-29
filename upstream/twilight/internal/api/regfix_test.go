@@ -197,7 +197,7 @@ func TestUseRegcodeDoesNotDemoteAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp := doJSON(app, http.MethodPost, "/api/v1/users/me/use-code", `{"code":"DEMOTE-TYPE1-0001"}`, cookies)
-	if resp.Code != http.StatusOK {
+	if resp.Code != http.StatusForbidden {
 		t.Fatalf("use-code status=%d body=%s", resp.Code, resp.Body.String())
 	}
 	updated, _ := app.store().User(admin.UID)

@@ -55,7 +55,7 @@ func (s *Store) embyOccupancyLocked(opt EmbyOccupancyOptions) int {
 	}
 	now := time.Now().Unix()
 	for id, order := range s.state.ShopOrders {
-		if id != opt.ExcludeShopOrder && order.Product.ServiceID == "" && (order.Product.Kind == 1 || (order.Product.Kind == 3 && s.state.Users[order.UID].EmbyID == "")) && orderReserves(order, now) {
+		if id != opt.ExcludeShopOrder && s.state.Users[order.UID].EmbyID == "" && !s.state.Users[order.UID].PendingEmby && (order.Product.Kind == 1 || order.Product.ServiceID == "" && order.Product.Kind == 3) && orderReserves(order, now) {
 			if u, ok := s.state.Users[order.UID]; ok && order.UID != opt.ExcludeUID && opt.CountActiveUsers && u.Active {
 				continue
 			}
@@ -63,7 +63,10 @@ func (s *Store) embyOccupancyLocked(opt EmbyOccupancyOptions) int {
 		}
 	}
 	for _, code := range s.state.RegCodes {
-		if code.ServiceID != "" {
+		if code.ServiceID != "" && (code.Source != "commerce" || code.TargetUID == 0 || s.state.Users[code.TargetUID].EmbyID != "" || s.state.Users[code.TargetUID].PendingEmby) {
+			continue
+		}
+		if code.Source == "commerce" && code.TargetUID != 0 && (s.state.Users[code.TargetUID].EmbyID != "" || s.state.Users[code.TargetUID].PendingEmby) {
 			continue
 		}
 		if !code.Active || code.IsDecoy || RegCodeExpired(code, now) {

@@ -34,6 +34,8 @@ func TestJianweiServiceLibrariesAndWhitelistHostsEnforceBothLayers(t *testing.T)
 	a.cfg().MediaLimitsEnabled = false
 	services := a.store().Services().Items
 	services[0].Enabled = true
+	services[0].RegisterEnabled = true
+	services[0].RenewEnabled = true
 	services[0].LibraryIDs = []string{"music"}
 	services[0].Lines = []string{"https://music.example.test"}
 	services[1].Enabled = true
@@ -55,7 +57,8 @@ func TestJianweiServiceLibrariesAndWhitelistHostsEnforceBothLayers(t *testing.T)
 		bytes, _ := json.Marshal(posted["EnabledFolders"])
 		var got []string
 		json.Unmarshal(bytes, &got)
-		if posted["EnableAllFolders"] != false || !reflect.DeepEqual(got, want) || posted["IsAdministrator"] != false {
+		full := store.FullMediaAccess(u, time.Now().Unix())
+		if posted["IsAdministrator"] != false || full && (posted["EnableAllFolders"] != true || len(got) != 0) || !full && (posted["EnableAllFolders"] != false || !reflect.DeepEqual(got, want)) {
 			t.Fatal("library ACL", posted)
 		}
 	}

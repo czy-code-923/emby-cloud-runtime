@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -61,7 +60,7 @@ func (a *App) handleAdminServices(w http.ResponseWriter, r *http.Request, _ Para
 			Revision int64                 `json:"revision"`
 			Items    []store.MemberService `json:"items"`
 		}
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body) != nil {
+		if decodeJSON(r, &body) != nil {
 			fail(w, 400, "服务配置无效")
 			return
 		}
@@ -85,6 +84,10 @@ func (a *App) handleAdminServices(w http.ResponseWriter, r *http.Request, _ Para
 		var folders []map[string]any
 		needsLibraries := false
 		for _, v := range body.Items {
+			if v.Enabled && len(v.Lines) == 0 {
+				fail(w, 400, "启用身份前请至少配置一条专属播放线路")
+				return
+			}
 			needsLibraries = needsLibraries || len(v.LibraryIDs) > 0
 		}
 		if needsLibraries {
@@ -176,7 +179,11 @@ func (a *App) handleServiceCards(w http.ResponseWriter, r *http.Request, _ Param
 			fail(w, 503, "暂不可生成")
 			return
 		}
-		code := "JW-S-" + strings.ToUpper(random)
+		action := "REG"
+		if kind == 2 {
+			action = "REN"
+		}
+		code := "JW-S-" + strings.ToUpper(id) + "-" + action + "-" + strings.ToUpper(random)
 		e = a.store().UpsertRegCode(store.RegCode{Code: code, ServiceID: id, Type: kind, Days: days, UseCountLimit: 1, Active: true, CreatedAt: now, CreatedTime: now, ValidityTime: 30 * 24, Source: "admin", CreatorUID: current(r).User.UID, Note: service.Name + "专属权益"})
 		if statusFromError(w, e) {
 			return
@@ -198,25 +205,41 @@ func (a *App) handleServiceCode(w http.ResponseWriter, r *http.Request, u store.
 			service = v
 		}
 	}
-	if !service.Enabled || u.EmbyID == "" {
-		fail(w, 409, "请先开通统一Emby账号，且服务需要已启用；未核销此码")
+	if !service.Enabled || code.Type == 1 && !service.RegisterEnabled || code.Type == 2 && !service.RenewEnabled || store.FullMediaAccess(u, time.Now().Unix()) {
+		fail(w, 409, "身份入口未启用，或当前管理员/白名单已包含全部权益；未核销此码")
+		return
+	}
+	grants := a.store().ServiceGrants(u.UID)
+	if code.Type == 1 && grants[service.ID] != 0 {
+		fail(w, 409, "此身份已有开通记录，请使用该身份的续期码")
+		return
+	}
+	if code.Type == 2 && (u.EmbyID == "" || grants[service.ID] == 0) {
+		fail(w, 409, "请先使用该身份注册码开通，再使用对应续期码")
+		return
+	}
+	if u.EmbyID == "" && a.requireMemberTelegramEligibility(w, r, u) {
 		return
 	}
 	if boolValue(b, "check_only", false) {
 		data := codePreview("regcode", code.Type, code.Days, "")
 		data["service_id"] = code.ServiceID
 		data["description"] = service.Name + "独立权益，不改变影视会员和白名单身份"
-		data["requires_emby_credentials"] = false
+		data["requires_emby_credentials"] = u.EmbyID == ""
+		data["type_name"] = store.ServiceTitle(service) + map[int]string{1: "注册码", 2: "续期码"}[code.Type]
 		ok(w, "服务卡码有效", data)
 		return
 	}
-	updated, e := a.store().ConsumeServiceCode(u.UID, u.TelegramID, code.Code, time.Now().Unix())
+	updated, e := a.store().ConsumeServiceCodeWithCapacity(u.UID, u.TelegramID, code.Code, time.Now().Unix(), a.cfg().EmbyUserLimit, a.cfg().EmbyDirectRegisterEnabled)
 	if statusFromError(w, e) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 	defer cancel()
-	pending := a.applyMediaStreamLimit(ctx, updated) != nil
+	pending := false
+	if updated.EmbyID != "" {
+		pending = a.applyMediaStreamLimit(ctx, updated) != nil
+	}
 	if updated.EmbyAutoDisabled {
 		if a.embyApplyEnabledState(ctx, updated.UID, updated.EmbyID, true) != nil {
 			pending = true
@@ -227,7 +250,7 @@ func (a *App) handleServiceCode(w http.ResponseWriter, r *http.Request, u store.
 	if pending {
 		message += "，播放策略同步中，无需重复兑换"
 	}
-	ok(w, message, map[string]any{"service_id": code.ServiceID, "service_until": a.store().ServiceGrants(u.UID)[code.ServiceID], "media_sync_pending": pending})
+	ok(w, message, map[string]any{"service_id": code.ServiceID, "service_until": a.store().ServiceGrants(u.UID)[code.ServiceID], "media_sync_pending": pending, "pending": updated.PendingEmby, "requires_registration": updated.EmbyID == "", "user": publicUser(updated)})
 }
 func (a *App) handleMemberServices(w http.ResponseWriter, r *http.Request, _ Params) {
 	u := effectiveMember(current(r).User)
@@ -257,9 +280,14 @@ func (a *App) servicePolicyStamp(u store.User) string {
 		}
 	}
 	sort.Strings(ids)
-	return fmt.Sprintf("%d:%d:%s", cfg.Revision, u.Role, strings.Join(ids, ","))
+	return fmt.Sprintf("%d:%d:%t:%t:%d:%s", cfg.Revision, u.Role, store.FullMediaAccess(u, time.Now().Unix()), u.MainMembershipMissing, a.store().PlaybackRoutes().Revision, strings.Join(ids, ","))
 }
 func (a *App) applyServiceLibraryPolicy(ctx context.Context, u store.User, policy map[string]any) error {
+	if store.FullMediaAccess(u, time.Now().Unix()) {
+		policy["EnableAllFolders"] = true
+		policy["EnabledFolders"] = []string{}
+		return nil
+	}
 	cfg := a.store().Services()
 	restricted := map[string]bool{}
 	allowed := map[string]bool{}
@@ -274,7 +302,8 @@ func (a *App) applyServiceLibraryPolicy(ctx context.Context, u store.User, polic
 		}
 	}
 	baseline, managed := a.store().ServiceBaseline(u.UID)
-	if len(restricted) == 0 && !managed {
+	mainIDs, mainScoped := a.mainLibraryScope()
+	if len(restricted) == 0 && !managed && !mainScoped && !u.MainMembershipMissing {
 		return nil
 	}
 	// Preserve existing manual folder restrictions before managing subservices.
@@ -306,15 +335,23 @@ func (a *App) applyServiceLibraryPolicy(ctx context.Context, u store.User, polic
 		return e
 	}
 	baseAccess := !embyAccessExpired(u)
+	mainSet := map[string]bool{}
+	for _, id := range mainIDs {
+		mainSet[id] = true
+	}
 	ids := []string{}
 	for _, f := range folders {
 		id := asString(f["ItemId"])
-		if id != "" && ((baseAccess && !restricted[id] && (baseline.All || baseIDs[id])) || allowed[id]) {
+		mainAllowed := !restricted[id]
+		if mainScoped {
+			mainAllowed = mainSet[id]
+		}
+		if id != "" && ((baseAccess && mainAllowed && (baseline.All || baseIDs[id])) || allowed[id]) {
 			ids = append(ids, id)
 		}
 	}
 	sort.Strings(ids)
-	policy["EnableAllFolders"] = len(restricted) == 0 && baseline.All && baseAccess
+	policy["EnableAllFolders"] = !mainScoped && len(restricted) == 0 && baseline.All && baseAccess
 	policy["EnabledFolders"] = ids
 	policy["EnableAllChannels"] = false
 	policy["EnabledChannels"] = []string{}

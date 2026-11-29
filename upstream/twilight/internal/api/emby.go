@@ -479,6 +479,10 @@ func (a *App) embyShouldEnableUser(u store.User) bool {
 }
 
 func embyAccessExpired(u store.User) bool {
+	u = effectiveMember(u)
+	if u.MainMembershipMissing && !store.FullMediaAccess(u, time.Now().Unix()) {
+		return true
+	}
 	// 管理员与白名单不受到期约束（check_expired 同样跳过他们）。升级为白名单时
 	// 旧的有限 ExpiredAt 会原样留下，若这里不排除，emby_sync / 管理员刷新 / 对账
 	// 会把他们的 Emby 停掉。

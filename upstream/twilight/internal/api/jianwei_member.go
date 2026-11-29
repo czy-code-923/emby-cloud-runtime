@@ -87,7 +87,7 @@ func (a *App) memberAccount(user store.User) map[string]any {
 		"icon": a.publicServerIconURL(), "name": cfg.AppName,
 		"uid": user.UID, "username": user.Username, "emby_username": user.EmbyUsername,
 		"media_enabled": user.EmbyID != "" && !user.EmbyDisabled && a.embyShouldEnableUser(user), "has_emby": user.EmbyID != "",
-		"expired_at": publicExpiryUnix(user.ExpiredAt), "points": a.store().Wallet(user.UID).Available, "wallet": a.store().Wallet(user.UID), "role_label": memberRoleName(user.Role), "avatar": miniAvatarURL(user),
+		"expired_at": publicExpiryUnix(user.ExpiredAt), "points": a.store().Wallet(user.UID).Available, "wallet": a.store().Wallet(user.UID), "role_label": a.memberTitleLabel(user), "role_labels": a.memberTitles(user), "identities": a.memberIdentities(user), "main_membership_missing": user.MainMembershipMissing, "avatar": miniAvatarURL(user),
 		"email_enabled": emailConfigured(cfg), "email_verified": user.EmailVerified, "email_masked": maskEmail(user.Email),
 		"signin_enabled": cfg.SigninEnabled, "last_signin": si.LastSignin,
 		"can_register":   user.EmbyID == "" && (user.PendingEmby || cfg.EmbyDirectRegisterEnabled),

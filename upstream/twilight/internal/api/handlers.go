@@ -942,6 +942,11 @@ func (a *App) consumePendingEmbyEntitlementOnBind(u *store.User, before store.Us
 	if !before.PendingEmby {
 		return
 	}
+	if before.MainMembershipMissing && before.PendingServiceID != "" {
+		u.PendingServiceID = ""
+		u.ExpiredAt = before.ExpiredAt
+		return
+	}
 	days := a.cfg().EmbyDirectRegisterDays
 	if before.PendingEmbyDays != nil {
 		days = *before.PendingEmbyDays
@@ -1040,6 +1045,10 @@ func (a *App) handleRegisterEmby(w http.ResponseWriter, r *http.Request, params 
 		u.EmbyUsername = firstNonEmpty(asString(createdUser["Name"]), embyUsername)
 		u.PendingEmby = false
 		u.PendingEmbyDays = nil
+		if u.MainMembershipMissing && u.PendingServiceID != "" {
+			u.PendingServiceID = ""
+			return nil
+		}
 		if hadPendingEmby {
 			markRegistrationGrant(u, firstNonEmpty(u.RegistrationSource, registrationSourceRegCode), u.RegistrationCode)
 		} else {
@@ -1912,38 +1921,8 @@ func (a *App) embyStatusSnapshot(parent context.Context, includeSessions bool) m
 }
 func (a *App) handleEmbyURLs(w http.ResponseWriter, r *http.Request, _ Params) {
 	u := effectiveMember(current(r).User)
-	// No Emby account and not pending: hide URLs
-	if u.EmbyID == "" {
-		ok(w, "OK", map[string]any{"lines": []any{}, "whitelist_lines": []any{}, "requires_emby_account": true, "requires_renewal": false, "emby_disabled_by_expiry": false})
-		return
-	}
-	// Expired normal user: hide URLs regardless of whether account is active
-	if u.Role == store.RoleNormal && embyAccessExpired(u) {
-		ok(w, "OK", map[string]any{"lines": []any{}, "whitelist_lines": []any{}, "requires_emby_account": false, "requires_renewal": true, "emby_disabled_by_expiry": true})
-		return
-	}
-	// Disabled account (non-admin): hide URLs
-	if u.Role == store.RoleNormal && !u.Active {
-		ok(w, "OK", map[string]any{"lines": []any{}, "whitelist_lines": []any{}, "requires_emby_account": false, "requires_renewal": false, "emby_disabled_by_expiry": false})
-		return
-	}
-	lines := []map[string]string{}
-	for _, line := range a.cfg().EmbyURLList {
-		lines = append(lines, map[string]string{"name": line.Name, "url": line.URL})
-	}
-	if a.cfg().EmbyPublicURL != "" {
-		lines = append(lines, map[string]string{"name": "默认线路", "url": a.cfg().EmbyPublicURL})
-	}
-	whitelist := []map[string]string{}
-	if u.Role == store.RoleAdmin || u.Role == store.RoleWhitelist {
-		for _, line := range a.cfg().EmbyWhitelistURLList {
-			whitelist = append(whitelist, map[string]string{"name": line.Name, "url": line.URL})
-		}
-		if a.cfg().EmbyWhitelistURL != "" {
-			whitelist = append(whitelist, map[string]string{"name": "whitelist route", "url": a.cfg().EmbyWhitelistURL})
-		}
-	}
-	ok(w, "OK", map[string]any{"lines": lines, "whitelist_lines": whitelist, "requires_emby_account": false, "requires_renewal": false, "emby_disabled_by_expiry": false})
+	lines, white := a.memberPlaybackLines(u)
+	ok(w, "OK", map[string]any{"lines": lines, "whitelist_lines": white, "requires_emby_account": u.EmbyID == "", "requires_renewal": u.EmbyID != "" && len(lines)+len(white) == 0, "emby_disabled_by_expiry": u.EmbyID != "" && !a.embyShouldEnableUser(u), "identities": a.memberIdentities(u)})
 }
 
 func (a *App) handlePublicConfig(w http.ResponseWriter, r *http.Request, _ Params) {

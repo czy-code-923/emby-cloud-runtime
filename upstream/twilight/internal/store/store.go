@@ -229,9 +229,11 @@ type User struct {
 	RegistrationCode    string                        `json:"registration_code,omitempty"`
 	// EmbyUnboundAt 是最近一次解除 Emby 绑定的时间。cleanup_no_emby 以
 	// max(注册时间, EmbyUnboundAt) 计算「多久没有 Emby」，避免把刚解绑的老用户直接删掉。
-	EmbyUnboundAt   int64 `json:"emby_unbound_at,omitempty"`
-	PendingEmby     bool  `json:"pending_emby"`
-	PendingEmbyDays *int  `json:"pending_emby_days,omitempty"`
+	EmbyUnboundAt         int64  `json:"emby_unbound_at,omitempty"`
+	PendingEmby           bool   `json:"pending_emby"`
+	PendingEmbyDays       *int   `json:"pending_emby_days,omitempty"`
+	MainMembershipMissing bool   `json:"main_membership_missing,omitempty"`
+	PendingServiceID      string `json:"pending_service_id,omitempty"`
 	// PendingEmbyGrantedAt 是最近一次发放（或改动）Emby 开通资格的时间。
 	// cleanup_pending_emby_entitlements 只收回发放超过 N 天的资格；为 0 的旧数据按注册时间算。
 	PendingEmbyGrantedAt                    int64    `json:"pending_emby_granted_at,omitempty"`
@@ -5292,7 +5294,10 @@ func (s *Store) UpsertRegCode(code RegCode) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.mutateAndSaveLocked(func() error {
-		_, exists := s.state.RegCodes[code.Code]
+		previous, exists := s.state.RegCodes[code.Code]
+		if exists && (previous.ServiceID != code.ServiceID || previous.ServiceID != "" && previous.Type != code.Type) {
+			return ErrConflict
+		}
 		if code.CreatedAt == 0 {
 			code.CreatedAt = time.Now().Unix()
 		}
@@ -5402,7 +5407,10 @@ func (s *Store) ConsumeRegCodeAndUpdateUser(code string, uid, telegramID int64, 
 		if err != nil {
 			return err
 		}
-		if r.Type == 2 && (strings.TrimSpace(u.EmbyID) == "" || u.PendingEmby) {
+		if u.Role == RoleAdmin {
+			return fmt.Errorf("管理员不能核销注册或续期码，请由后台直接管理媒体账号")
+		}
+		if r.Type == 2 && (strings.TrimSpace(u.EmbyID) == "" || u.PendingEmby || r.ServiceID == "" && u.MainMembershipMissing) {
 			return ErrEmbyRequired
 		}
 		consumed = s.consumeRegCodeLocked(r, uid, telegramID)
@@ -5461,7 +5469,7 @@ func (s *Store) consumableRegCodeLocked(code string, uid, telegramID, now int64)
 	}
 	for _, order := range s.state.ShopOrders {
 		if order.CodeKey == code {
-			if order.Status != "issued" || order.RedeemedAt > 0 || order.UID != uid || r.Type != order.Product.Kind || r.Days != order.Product.Days || r.TargetUID != order.UID {
+			if order.Status != "issued" || order.RedeemedAt > 0 || order.UID != uid || r.ServiceID != order.Product.ServiceID || r.Type != order.Product.Kind || r.Days != order.Product.Days || r.TargetUID != order.UID {
 				return RegCode{}, ErrConflict
 			}
 		}

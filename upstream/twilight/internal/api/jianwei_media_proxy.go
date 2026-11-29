@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/prejudice-studio/twilight/internal/store"
 	"io"
 	"net/http"
 	"net/http/httputil"
@@ -110,7 +111,8 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 		return
 	}
 	var scope *mediaRouteScope
-	if ids, restricted := a.playbackRouteScope(normalizedPlaybackHost(&url.URL{Scheme: "https", Host: p.Host})); restricted && p.UID > 0 {
+	proxyUser, _ := a.store().User(p.UID)
+	if ids, restricted := a.playbackRouteScope(normalizedPlaybackHost(&url.URL{Scheme: "https", Host: p.Host})); restricted && p.UID > 0 && !store.FullMediaAccess(proxyUser, time.Now().Unix()) {
 		u, found := a.store().User(p.UID)
 		if !found || !u.Active || u.EmbyID == "" {
 			fail(w, 403, "媒体账号不可用")

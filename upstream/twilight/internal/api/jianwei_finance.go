@@ -112,7 +112,7 @@ func (a *App) handleFinanceAction(w http.ResponseWriter, r *http.Request, _ Para
 func (a *App) memberPointsItems(u store.User) []map[string]any {
 	p := a.store().RetentionPolicy()
 	items := []map[string]any{}
-	base := u.EmbyID != "" && u.Active && u.ExpiredAt >= 0 && u.Role != store.RoleAdmin
+	base := u.EmbyID != "" && !u.MainMembershipMissing && u.Active && u.ExpiredAt >= 0 && u.Role != store.RoleAdmin
 	for _, sku := range []string{"month", "quarter", "year"} {
 		points, days := p.MonthPoints, 30
 		if sku == "quarter" {

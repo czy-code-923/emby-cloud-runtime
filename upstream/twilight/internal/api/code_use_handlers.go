@@ -53,6 +53,10 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 	} else {
 		return
 	}
+	if p.User.Role == store.RoleAdmin {
+		fail(w, 403, "管理员不能使用注册或续期码，请在后台直接管理媒体账号")
+		return
+	}
 	if serviceCode, exists := a.store().RegCode(code); exists && serviceCode.ServiceID != "" {
 		a.handleServiceCode(w, r, p.User, serviceCode, payload)
 		return
@@ -69,7 +73,12 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 	codeType := int(numeric(preview["type"]))
 	paidReg, _ := a.store().RegCode(code)
 	paidWhitelist := source == "regcode" && codeType == 3 && paidReg.Source == "commerce"
-	grantsEmby := codeGrantsEmbyRegistration(source, codeType) && !(paidWhitelist && p.User.EmbyID != "")
+	mainActivation := source == "regcode" && codeType == 1 && p.User.EmbyID != "" && p.User.MainMembershipMissing
+	grantsEmby := codeGrantsEmbyRegistration(source, codeType) && !(codeType == 3 && p.User.EmbyID != "") && !mainActivation
+	if codeType == 2 && p.User.MainMembershipMissing {
+		fail(w, 409, "尚未开通普通影视身份，请使用普通影视注册码")
+		return
+	}
 	if source == "regcode" && codeType == 2 && rejectSelfServiceRenewalWithoutEmby(w, p.User) {
 		return
 	}
@@ -188,12 +197,16 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 			// 绕过 SetUserRoleAtomic 的 last-admin 保护。
 			switch reg.Type {
 			case 1:
+				u.MainMembershipMissing = false
+				u.PendingServiceID = ""
 				if u.Role == store.RoleUnrecognized {
 					u.Role = store.RoleNormal
 				}
 				u.PendingEmby = u.EmbyID == ""
 				u.PendingEmbyDays = &days
 			case 3:
+				u.MainMembershipMissing = false
+				u.PendingServiceID = ""
 				if paidWhitelist {
 					if store.ShopPurchaseProtected(*u) {
 						return store.ErrConflict
@@ -226,6 +239,7 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 					u.Role = store.RoleWhitelist
 				}
 				u.Active = true
+				u.WhitelistUntil = 0
 				u.ExpiredAt = permanentExpiryUnix
 				if u.EmbyID == "" {
 					permanentDays := -1

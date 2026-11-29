@@ -65,7 +65,7 @@ func (a *App) telegramMemberAccountInfo(ctx context.Context, c telegramCommandCt
 			status = "播放已停用"
 		}
 	}
-	text := fmt.Sprintf("见微 · 我的 Emby\n\n· 📊 当前状态 | %s\n· 💠 Emby账号 | %s\n· 🏷 账户类别 | %s\n· 🍒 可用积分 | %d", status, firstNonEmpty(user.EmbyUsername, "尚未开通"), memberRoleName(user.Role), a.store().Wallet(user.UID).Available)
+	text := fmt.Sprintf("见微 · 我的 Emby\n\n· 📊 当前状态 | %s\n· 💠 Emby账号 | %s\n· 🏷 账户类别 | %s\n· 🍒 可用积分 | %d", status, firstNonEmpty(user.EmbyUsername, "尚未开通"), a.memberTitleLabel(user), a.store().Wallet(user.UID).Available)
 	if user.EmbyID != "" {
 		text += "\n· 🗓 有效期至 | " + telegramExpiryTimeLabel(user.ExpiredAt)
 	}

@@ -221,7 +221,7 @@ func (a *App) registerUserLocked(input registrationInput, now int64) (registrati
 			return registrationResult{}, registrationFail(400, ErrCodeEmpty, "注册需要提供注册码")
 		}
 		reg, ok := a.store().RegCode(input.RegCode)
-		if !ok || reg.IsDecoy || reg.Type != 1 || regcodeStatus(reg) != "available" {
+		if !ok || reg.IsDecoy || reg.Type != 1 || reg.ServiceID != "" || regcodeStatus(reg) != "available" {
 			return registrationResult{}, registrationFail(400, ErrRegcodeInvalid, "注册码无效、已用完或已过期")
 		}
 		registerReg = reg
@@ -273,6 +273,9 @@ func (a *App) registerUserLocked(input registrationInput, now int64) (registrati
 	applyGrant := func(user *store.User, consumed store.RegCode, _ store.BindCode) error {
 		if consumed.Code == "" {
 			return nil
+		}
+		if configuredAdminMatchSets(a.configuredAdminUIDSet(), a.configuredAdminUsernameSet(), user.UID, user.Username) {
+			return store.ErrInvalid
 		}
 		// 锁内复核 Emby 名额（新用户尚未写入 state，无需排除）。
 		if err := a.embyCapacityExceededHeldLock(0, consumed.Code); err != nil {

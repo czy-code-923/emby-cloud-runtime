@@ -156,7 +156,7 @@ func (s *Store) retentionMemberLocked(u User) RetentionMember {
 		if p.Revision == 0 {
 			p = retention.DefaultPolicy()
 		}
-		r = RetentionMember{Member: retention.Member{UID: u.UID, Version: 1, PlaybackEnd: u.ExpiredAt, ExemptEnd: u.ExpiredAt, Permanent: u.Role != RoleNormal || u.ExpiredAt < 0}, Policy: p}
+		r = RetentionMember{Member: retention.Member{UID: u.UID, Version: 1, PlaybackEnd: u.ExpiredAt, ExemptEnd: u.ExpiredAt, Permanent: u.Role != RoleNormal || u.MainMembershipMissing || u.ExpiredAt < 0}, Policy: p}
 	}
 	// External card/admin changes revoke old candidates and preserve cooldown.
 	if r.Member.PlaybackEnd != u.ExpiredAt {
@@ -186,7 +186,7 @@ func (s *Store) retentionMemberLocked(u User) RetentionMember {
 			r.Member.SelectedWindow = retention.WindowID(r.Member)
 		}
 	}
-	r.Member.Permanent = u.Role != RoleNormal || u.ExpiredAt < 0
+	r.Member.Permanent = u.Role != RoleNormal || u.MainMembershipMissing || u.ExpiredAt < 0
 	if r.Member.Permanent && (r.Member.Participation || r.Member.Mode != "") {
 		r.Member = retention.Withdraw(r.Member)
 		r.Member.Mode = ""
@@ -388,7 +388,7 @@ func (s *Store) evaluateRetentionLocked(uid int64, rescue bool, now int64) bool 
 		return false
 	}
 	u, ok := s.state.Users[uid]
-	if !ok || !u.Active || u.EmbyID == "" || u.Role != RoleNormal {
+	if !ok || !u.Active || u.MainMembershipMissing || u.EmbyID == "" || u.Role != RoleNormal {
 		return false
 	}
 	r = s.retentionMemberLocked(u)
@@ -531,7 +531,7 @@ func (s *Store) AdminRetentionMode(uid int64, mode string, now int64) error {
 		if !ok {
 			return ErrNotFound
 		}
-		if u.EmbyID == "" || u.Role != RoleNormal || u.ExpiredAt < 0 {
+		if u.EmbyID == "" || u.Role != RoleNormal || u.MainMembershipMissing || u.ExpiredAt < 0 {
 			return ErrEmbyRequired
 		}
 		r := s.retentionMemberLocked(u)
