@@ -45,17 +45,23 @@ func (s *Store) EmbyOccupancyHeldLock(opt EmbyOccupancyOptions) int {
 
 func (s *Store) embyOccupancyLocked(opt EmbyOccupancyOptions) int {
 	current := 0
+	reserved := map[int64]bool{}
 	for uid, u := range s.state.Users {
 		if uid == opt.ExcludeUID {
 			continue
 		}
 		if strings.TrimSpace(u.EmbyID) != "" || u.PendingEmby || (opt.CountActiveUsers && u.Active) {
 			current++
+			reserved[uid] = true
 		}
 	}
 	now := time.Now().Unix()
 	for id, order := range s.state.ShopOrders {
 		if id != opt.ExcludeShopOrder && s.state.Users[order.UID].EmbyID == "" && !s.state.Users[order.UID].PendingEmby && (order.Product.Kind == 1 || order.Product.ServiceID == "" && order.Product.Kind == 3) && orderReserves(order, now) {
+			if order.UID == opt.ExcludeUID || reserved[order.UID] {
+				continue
+			}
+			reserved[order.UID] = true
 			if u, ok := s.state.Users[order.UID]; ok && order.UID != opt.ExcludeUID && opt.CountActiveUsers && u.Active {
 				continue
 			}
@@ -75,6 +81,9 @@ func (s *Store) embyOccupancyLocked(opt EmbyOccupancyOptions) int {
 		if code.Type != 1 && code.Type != 3 {
 			continue
 		}
+		if code.TargetUID != 0 && (code.TargetUID == opt.ExcludeUID || reserved[code.TargetUID]) {
+			continue
+		}
 		slots := remainingRegCodeSlots(code.UseCount, code.UseCountLimit)
 		if code.Source == "commerce" && code.TargetUID != opt.ExcludeUID && opt.CountActiveUsers {
 			if u, ok := s.state.Users[code.TargetUID]; ok && u.Active {
@@ -87,6 +96,10 @@ func (s *Store) embyOccupancyLocked(opt EmbyOccupancyOptions) int {
 		}
 		if opt.ConsumedRegCode != "" && code.UseCountLimit == -1 && strings.EqualFold(code.Code, opt.ConsumedRegCode) && slots > 0 {
 			slots--
+		}
+		if code.TargetUID != 0 && slots > 0 {
+			slots = 1
+			reserved[code.TargetUID] = true
 		}
 		current += slots
 	}

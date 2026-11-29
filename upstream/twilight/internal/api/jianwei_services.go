@@ -14,38 +14,7 @@ import (
 )
 
 func init() {
-	telegramCommandRegistry["/services"] = telegramCommandSpec{name: "services", label: "/services", description: "音乐、小说与专属影视权益", usage: "/services", category: "user", order: 48, private: true, handler: func(a *App, ctx context.Context, c telegramCommandCtx) {
-		u, ok := a.store().FindUserByTelegramID(c.FromID)
-		if !ok || !u.Active {
-			return
-		}
-		u = effectiveMember(u)
-		grants := a.store().ServiceGrants(u.UID)
-		text := "见微 · 分区服务\n\n统一Emby账号，按分区核验权限。\n"
-		count := 0
-		for _, v := range a.store().Services().Items {
-			if !v.Enabled {
-				continue
-			}
-			count++
-			text += "\n" + v.Name
-			if store.ServiceAccess(u, v, grants[v.ID], time.Now().Unix()) {
-				text += " · 可用\n"
-				if grants[v.ID] > 0 && u.Role == store.RoleNormal {
-					text += time.Unix(grants[v.ID], 0).In(time.FixedZone("Asia/Shanghai", 8*3600)).Format("2006-01-02") + " 到期\n"
-				}
-				for _, line := range v.Lines {
-					text += line + "\n"
-				}
-			} else {
-				text += " · 需本服务注册码/续期码或积分权益\n"
-			}
-		}
-		if count == 0 {
-			text += "\n扩展服务尚未开放，现有影视服务不变。"
-		}
-		a.memberSendButtons(ctx, c.ChatID, text, [][]map[string]any{{memberButton("使用服务卡码", "/redeem"), memberButton("积分商店", "/points")}, {memberButton("账号与播放密码", "/lines")}})
-	}}
+	telegramCommandRegistry["/services"] = telegramCommandSpec{name: "services", label: "/services", description: "我的身份、独立有效期与权益", usage: "/services [页码]", category: "user", order: 48, private: true, handler: func(a *App, ctx context.Context, c telegramCommandCtx) { a.telegramIdentities(ctx, c) }}
 }
 
 func (a *App) handleAdminServices(w http.ResponseWriter, r *http.Request, _ Params) {
@@ -154,6 +123,10 @@ func (a *App) handleServiceCards(w http.ResponseWriter, r *http.Request, _ Param
 	}
 	b := decodeMap(r)
 	id := stringValue(b, "service_id")
+	if id == "whitelist" {
+		a.handleWhitelistIdentityCards(w, r, b)
+		return
+	}
 	kind := int(intValue(b, "type", 0))
 	days := int(intValue(b, "days", 0))
 	count := int(intValue(b, "count", 1))
@@ -183,7 +156,11 @@ func (a *App) handleServiceCards(w http.ResponseWriter, r *http.Request, _ Param
 		if kind == 2 {
 			action = "REN"
 		}
-		code := "JW-S-" + strings.ToUpper(id) + "-" + action + "-" + strings.ToUpper(random)
+		shortID := id
+		if len(shortID) > 12 {
+			shortID = shortID[:12]
+		}
+		code := "JW-S-" + strings.ToUpper(shortID) + "-" + action + "-" + strings.ToUpper(random)
 		e = a.store().UpsertRegCode(store.RegCode{Code: code, ServiceID: id, Type: kind, Days: days, UseCountLimit: 1, Active: true, CreatedAt: now, CreatedTime: now, ValidityTime: 30 * 24, Source: "admin", CreatorUID: current(r).User.UID, Note: service.Name + "专属权益"})
 		if statusFromError(w, e) {
 			return
@@ -214,7 +191,7 @@ func (a *App) handleServiceCode(w http.ResponseWriter, r *http.Request, u store.
 		fail(w, 409, "此身份已有开通记录，请使用该身份的续期码")
 		return
 	}
-	if code.Type == 2 && (u.EmbyID == "" || grants[service.ID] == 0) {
+	if code.Type == 2 && (u.EmbyID == "" && !(u.PendingEmby && u.MainMembershipMissing) || grants[service.ID] == 0) {
 		fail(w, 409, "请先使用该身份注册码开通，再使用对应续期码")
 		return
 	}
@@ -258,7 +235,7 @@ func (a *App) handleMemberServices(w http.ResponseWriter, r *http.Request, _ Par
 	items := []map[string]any{}
 	now := time.Now().Unix()
 	for _, v := range a.store().Services().Items {
-		if !v.Enabled {
+		if !v.Enabled && grants[v.ID] == 0 && !(store.FullMediaAccess(u, now) && len(v.Lines) > 0) {
 			continue
 		}
 		access := store.ServiceAccess(u, v, grants[v.ID], now)
@@ -266,7 +243,7 @@ func (a *App) handleMemberServices(w http.ResponseWriter, r *http.Request, _ Par
 		if access {
 			lines = v.Lines
 		}
-		items = append(items, map[string]any{"id": v.ID, "name": v.Name, "access": access, "until": grants[v.ID], "included": u.Role == store.RoleAdmin || u.Role == store.RoleWhitelist, "lines": lines, "points_enabled": v.PointsEnabled})
+		items = append(items, map[string]any{"id": v.ID, "name": v.Name, "title": store.ServiceTitle(v), "access": access, "until": grants[v.ID], "included": store.FullMediaAccess(u, now), "lines": lines, "library_count": len(v.LibraryIDs), "points_enabled": v.PointsEnabled, "registered": grants[v.ID] != 0, "register_enabled": v.Enabled && v.RegisterEnabled, "renew_enabled": v.Enabled && v.RenewEnabled, "enabled": v.Enabled})
 	}
 	ok(w, "OK", map[string]any{"items": items})
 }

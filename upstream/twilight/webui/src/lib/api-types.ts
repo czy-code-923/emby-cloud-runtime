@@ -949,6 +949,7 @@ export interface RuntimeStatus {
 }
 
 export interface Regcode {
+  service_id?:string;identity_title?:string;whitelist_action?:string;
   code: string;
   type: number;
   type_name: string;
@@ -1709,6 +1710,7 @@ export interface PlaybackRouteSettings {
 }
 
 export interface MiniAccount {
+	role_labels?:string[];main_membership_missing?:boolean;identities?:import("./member-services").MemberIdentity[];
 	viewing?:MiniViewingSummary;
 	registration?:MiniRegistrationSummary;
 	icon?:string; name?:string; role_label?:string;avatar?:string;

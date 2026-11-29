@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"github.com/prejudice-studio/twilight/internal/store"
 	"net/http"
@@ -155,7 +156,11 @@ func (a *App) handleUserIdentities(w http.ResponseWriter, r *http.Request, p Par
 			fail(w, 400, "身份调整无效")
 			return
 		}
-		if statusFromError(w, a.store().SetServiceIdentity(uid, current(r).User.UID, body.ServiceID, body.Days, body.Revision, time.Now().Unix())) {
+		countActive := 0
+		if a.cfg().EmbyDirectRegisterEnabled {
+			countActive = 1
+		}
+		if statusFromError(w, a.store().SetServiceIdentity(uid, current(r).User.UID, body.ServiceID, body.Days, body.Revision, time.Now().Unix(), a.cfg().EmbyUserLimit, countActive)) {
 			return
 		}
 		u, _ = a.store().User(uid)
@@ -175,3 +180,63 @@ func (a *App) handleUserIdentities(w http.ResponseWriter, r *http.Request, p Par
 
 // Keep joined labels for older clients; new clients render separate badges.
 func (a *App) memberTitleLabel(u store.User) string { return strings.Join(a.memberTitles(u), " · ") }
+
+func (a *App) telegramIdentities(ctx context.Context, c telegramCommandCtx) {
+	u, found := a.store().FindUserByTelegramID(c.FromID)
+	if !found || !u.Active {
+		return
+	}
+	u = effectiveMember(u)
+	now := time.Now().Unix()
+	grants := a.store().ServiceGrants(u.UID)
+	full := store.FullMediaAccess(u, now)
+	items := []store.MemberService{}
+	for _, v := range a.store().Services().Items {
+		if v.Enabled || grants[v.ID] != 0 || full && len(v.Lines) > 0 {
+			items = append(items, v)
+		}
+	}
+	page := 1
+	if len(c.Args) > 0 {
+		page, _ = strconv.Atoi(c.Args[0])
+	}
+	pages := max(1, (len(items)+3)/4)
+	page = clamp(page, 1, pages)
+	text := "见微 · 身份与权益\n\n· 🏷 当前称号 | " + a.memberTitleLabel(u)
+	if full {
+		text += "\n· ♾ 观影范围 | 所有线路 · 所有媒体库"
+	} else if !u.MainMembershipMissing && u.EmbyID != "" {
+		text += "\n· 🎬 普通影视 | " + telegramExpiryTimeLabel(u.ExpiredAt)
+	}
+	for _, v := range items[(page-1)*4 : min(page*4, len(items))] {
+		text += "\n\n· " + store.ServiceTitle(v) + " | "
+		if store.ServiceAccess(u, v, grants[v.ID], now) {
+			if full {
+				text += "全部权益已包含"
+			} else {
+				text += telegramExpiryTimeLabel(grants[v.ID])
+			}
+			text += fmt.Sprintf("\n  %d 条线路 · %d 个媒体库", len(v.Lines), len(v.LibraryIDs))
+		} else if grants[v.ID] != 0 {
+			text += "已到期或停用，使用对应续期码"
+		} else {
+			text += "尚未开通，使用对应注册码"
+		}
+	}
+	if len(items) == 0 {
+		text += "\n\n当前尚未开放独立分区，现有影视权益不变。"
+	}
+	rows := [][]map[string]any{}
+	nav := []map[string]any{}
+	if page > 1 {
+		nav = append(nav, memberButton("上一页", fmt.Sprintf("/services %d", page-1)))
+	}
+	if page < pages {
+		nav = append(nav, memberButton("下一页", fmt.Sprintf("/services %d", page+1)))
+	}
+	if len(nav) > 0 {
+		rows = append(rows, nav)
+	}
+	rows = append(rows, []map[string]any{memberButton("使用对应身份卡码", "/redeem"), memberButton("积分商店", "/points")}, []map[string]any{memberButton("查看账号与全部可用线路", "/lines")})
+	a.memberSendButtons(ctx, c.ChatID, text, rows)
+}

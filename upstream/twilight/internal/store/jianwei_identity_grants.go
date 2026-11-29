@@ -25,7 +25,7 @@ func (s *Store) restoreServiceQualificationLocked(u *User, now int64) {
 
 // A manual service adjustment changes exactly one independent grant. Days=0
 // revokes that identity; administrator/whitelist roles are never assigned here.
-func (s *Store) SetServiceIdentity(uid, actor int64, id string, days int, revision, now int64) error {
+func (s *Store) SetServiceIdentity(uid, actor int64, id string, days int, revision, now int64, capacity ...int) error {
 	if days < 0 || days > 3650 {
 		return ErrInvalid
 	}
@@ -51,9 +51,15 @@ func (s *Store) SetServiceIdentity(uid, actor int64, id string, days int, revisi
 		if days > 0 {
 			next = max(old, now) + int64(days)*86400
 		}
+		if next > now+30*365*86400 {
+			return ErrInvalid
+		}
 		s.state.Services.Grants[uid][id] = next
 		s.state.Services.GrantRevision++
 		if days > 0 && u.EmbyID == "" && !u.PendingEmby {
+			if len(capacity) > 0 && capacity[0] > 0 && s.embyOccupancyLocked(EmbyOccupancyOptions{ExcludeUID: uid, CountActiveUsers: len(capacity) > 1 && capacity[1] == 1}) >= capacity[0] {
+				return ErrEmbyCapacityReached
+			}
 			u.MainMembershipMissing = true
 			u.PendingServiceID = id
 			u.PendingEmby = true

@@ -55,6 +55,9 @@ type memberLibraryItem struct {
 
 func (a *App) handleMemberLibrary(w http.ResponseWriter, r *http.Request, _ Params) {
 	u := current(r).User
+	if !a.memberMediaScope(w, r, u) {
+		return
+	}
 	if u.EmbyID == "" {
 		fail(w, 409, "请先开通 Emby")
 		return
@@ -74,7 +77,7 @@ func (a *App) handleMemberLibrary(w http.ResponseWriter, r *http.Request, _ Para
 	}
 	page := clamp(queryInt(r, "page", 1), 1, 5000)
 	size := clamp(queryInt(r, "page_size", 20), 1, 20)
-	values := url.Values{"Recursive": {"true"}, "Limit": {strconv.Itoa(size)}, "StartIndex": {strconv.Itoa((page - 1) * size)}, "EnableImages": {"false"}, "EnableUserData": {"true"}, "IncludeItemTypes": {"Movie,Series"}, "SortBy": {"SortName"}}
+	values := url.Values{"Recursive": {"true"}, "Limit": {strconv.Itoa(size)}, "StartIndex": {strconv.Itoa((page - 1) * size)}, "EnableImages": {"false"}, "EnableUserData": {"true"}, "IncludeItemTypes": {"Movie,Series,MusicAlbum,Audio,Book"}, "SortBy": {"SortName"}}
 	if favorites {
 		values.Set("IsFavorite", "true")
 	} else {
@@ -104,6 +107,9 @@ var memberItemID = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 
 func (a *App) handleMemberFavorite(w http.ResponseWriter, r *http.Request, _ Params) {
 	u := current(r).User
+	if !a.memberMediaScope(w, r, u) {
+		return
+	}
 	if u.EmbyID == "" {
 		fail(w, 409, "请先开通 Emby")
 		return
@@ -287,6 +293,9 @@ func memberMediaImageURL(id string) string {
 }
 func (a *App) handleMemberMediaImage(w http.ResponseWriter, r *http.Request, p Params) {
 	u := current(r).User
+	if !a.memberMediaScope(w, r, u) {
+		return
+	}
 	id := strings.TrimSpace(p["item_id"])
 	if u.EmbyID == "" || !validEmbyItemID(id) {
 		fail(w, 404, "媒体图片不存在")

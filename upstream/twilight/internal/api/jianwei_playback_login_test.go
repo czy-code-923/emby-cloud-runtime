@@ -33,6 +33,8 @@ func TestJianweiPlaybackLoginSupportedAPIAndIdentityPersistence(t *testing.T) {
 			w.Write([]byte(`[]`))
 		case "/Users/play-id":
 			w.Write([]byte(`{"Id":"play-id","Policy":{"IsAdministrator":false}}`))
+		case "/Users/play-id/Policy":
+			w.WriteHeader(204)
 		case "/Users/Me":
 			t.Error("unsupported API called")
 			w.WriteHeader(500)

@@ -973,6 +973,17 @@ func (a *App) consumePendingEmbyEntitlementOnBind(u *store.User, before store.Us
 
 func (a *App) handleRegisterEmby(w http.ResponseWriter, r *http.Request, params Params) {
 	p := current(r)
+	if p.User.MainMembershipMissing && p.User.PendingEmby {
+		valid := false
+		grants := a.store().ServiceGrants(p.User.UID)
+		for _, v := range a.store().Services().Items {
+			valid = valid || v.Enabled && grants[v.ID] > time.Now().Unix()
+		}
+		if !valid {
+			fail(w, 409, "独立身份权益已到期或停用，请先使用对应续期码")
+			return
+		}
+	}
 	if a.requireEmailVerified(w, p.User) {
 		return
 	}
@@ -1080,6 +1091,12 @@ func (a *App) handleRegisterEmby(w http.ResponseWriter, r *http.Request, params 
 		return
 	}
 	_ = a.embyApplyEnabledState(r.Context(), u.UID, u.EmbyID, a.embyShouldEnableUser(u))
+	if u.MainMembershipMissing {
+		_ = a.applyMediaStreamLimit(r.Context(), u)
+	}
+	if u.MainMembershipMissing {
+		_ = a.applyMediaStreamLimit(r.Context(), u)
+	}
 	a.audit(r, "register_emby", "user", 0, nil)
 	ok(w, "Emby account created", map[string]any{"user": publicUser(u), "emby_id": u.EmbyID, "emby_username": u.EmbyUsername, "request_id": ""})
 }

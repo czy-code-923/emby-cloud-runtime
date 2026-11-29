@@ -414,6 +414,7 @@ type InviteCode struct {
 }
 
 type RegCode struct {
+	WhitelistAction        string  `json:"whitelist_action,omitempty"`
 	ServiceID              string  `json:"service_id,omitempty"`
 	Code                   string  `json:"code"`
 	Type                   int     `json:"type"`
@@ -5268,6 +5269,7 @@ func (s *Store) UpdateRegCode(code string, fn func(*RegCode) error) (RegCode, er
 		if !ok {
 			return ErrNotFound
 		}
+		originalScope, originalType, originalAction := rc.ServiceID, rc.Type, rc.WhitelistAction
 		if len(rc.UsedByUIDs) > 0 {
 			rc.UsedByUIDs = append([]int64(nil), rc.UsedByUIDs...)
 		}
@@ -5280,6 +5282,9 @@ func (s *Store) UpdateRegCode(code string, fn func(*RegCode) error) (RegCode, er
 			}
 		}
 		rc.Code = code
+		if !ValidWhitelistAction(rc) || rc.ServiceID != originalScope || rc.WhitelistAction != originalAction || originalScope != "" && rc.Type != originalType {
+			return ErrConflict
+		}
 		s.state.RegCodes[code] = rc
 		updated = rc
 		return nil
@@ -5295,7 +5300,10 @@ func (s *Store) UpsertRegCode(code RegCode) error {
 	defer s.mu.Unlock()
 	return s.mutateAndSaveLocked(func() error {
 		previous, exists := s.state.RegCodes[code.Code]
-		if exists && (previous.ServiceID != code.ServiceID || previous.ServiceID != "" && previous.Type != code.Type) {
+		if !ValidWhitelistAction(code) {
+			return ErrInvalid
+		}
+		if exists && (previous.WhitelistAction != code.WhitelistAction || previous.ServiceID != code.ServiceID || previous.ServiceID != "" && previous.Type != code.Type) {
 			return ErrConflict
 		}
 		if code.CreatedAt == 0 {
@@ -5334,6 +5342,9 @@ func (s *Store) UpsertRegCodes(codes []RegCode) error {
 		seen := map[string]bool{}
 		normalized := make([]RegCode, 0, len(codes))
 		for _, code := range codes {
+			if !ValidWhitelistAction(code) {
+				return ErrInvalid
+			}
 			code.Code = strings.TrimSpace(code.Code)
 			if code.Code == "" || seen[code.Code] {
 				return ErrConflict
@@ -5410,7 +5421,8 @@ func (s *Store) ConsumeRegCodeAndUpdateUser(code string, uid, telegramID int64, 
 		if u.Role == RoleAdmin {
 			return fmt.Errorf("管理员不能核销注册或续期码，请由后台直接管理媒体账号")
 		}
-		if r.Type == 2 && (strings.TrimSpace(u.EmbyID) == "" || u.PendingEmby || r.ServiceID == "" && u.MainMembershipMissing) {
+		servicePending := r.ServiceID != "" && u.PendingEmby && u.MainMembershipMissing
+		if r.Type == 2 && !servicePending && (strings.TrimSpace(u.EmbyID) == "" || u.PendingEmby || r.ServiceID == "" && u.MainMembershipMissing) {
 			return ErrEmbyRequired
 		}
 		consumed = s.consumeRegCodeLocked(r, uid, telegramID)

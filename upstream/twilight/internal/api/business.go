@@ -557,6 +557,24 @@ func regcodeDTO(code store.RegCode) map[string]any {
 
 func (a *App) regcodeDTO(code store.RegCode) map[string]any {
 	item := regcodeDTO(code)
+	item["service_id"] = code.ServiceID
+	item["whitelist_action"] = code.WhitelistAction
+	if code.ServiceID != "" {
+		for _, v := range a.store().Services().Items {
+			if v.ID == code.ServiceID {
+				item["identity_title"] = store.ServiceTitle(v)
+				item["type_name"] = store.ServiceTitle(v) + " · " + regcodeTypeName(code.Type)
+			}
+		}
+	} else {
+		item["identity_title"] = "普通用户"
+		if code.Type == 3 {
+			item["identity_title"] = "白名单用户"
+			if code.WhitelistAction != "" {
+				item["type_name"] = "白名单用户 · " + map[string]string{"register": "注册码", "renew": "续期码"}[code.WhitelistAction]
+			}
+		}
+	}
 	usedByUIDs := regcodeUsedByUIDs(code)
 	usedByUsernames := make([]string, 0, len(usedByUIDs))
 	for _, uid := range usedByUIDs {
@@ -876,6 +894,11 @@ func (a *App) previewCode(ctx context.Context, code string, user store.User) (ma
 			return nil, "", false
 		}
 		preview := codePreview("regcode", reg.Type, normalizeRegCodeDays(reg.Days), "")
+		if reg.WhitelistAction != "" {
+			preview["type_name"] = "白名单用户" + map[string]string{"register": "注册码", "renew": "续期码"}[reg.WhitelistAction]
+			preview["whitelist_action"] = reg.WhitelistAction
+			preview["description"] = "仅变更白名单观影身份，不授予后台管理员权限"
+		}
 		if reg.ServiceID != "" {
 			preview["service_id"] = reg.ServiceID
 			preview["requires_emby_credentials"] = false

@@ -67,7 +67,11 @@ func (a *App) telegramMemberAccountInfo(ctx context.Context, c telegramCommandCt
 	}
 	text := fmt.Sprintf("见微 · 我的 Emby\n\n· 📊 当前状态 | %s\n· 💠 Emby账号 | %s\n· 🏷 账户类别 | %s\n· 🍒 可用积分 | %d", status, firstNonEmpty(user.EmbyUsername, "尚未开通"), a.memberTitleLabel(user), a.store().Wallet(user.UID).Available)
 	if user.EmbyID != "" {
-		text += "\n· 🗓 有效期至 | " + telegramExpiryTimeLabel(user.ExpiredAt)
+		if user.MainMembershipMissing {
+			text += "\n· 🎬 普通影视 | 尚未开通"
+		} else {
+			text += "\n· 🗓 影视有效期 | " + telegramExpiryTimeLabel(user.ExpiredAt)
+		}
 	}
 	if user.EmbyID != "" && user.SecurityCodeHash == "" {
 		text += "\n· 🔐 安全码 | 尚未设置"
@@ -92,7 +96,7 @@ func (a *App) telegramMemberAccountInfo(ctx context.Context, c telegramCommandCt
 	} else if viewing.Quality == "waiting" {
 		text += "\n等待服务器采样，不推算观影时长"
 	}
-	rows := [][]map[string]any{{memberButton("账号与线路", "/lines"), memberButton("设备管理", "/devices")}, {memberButton("签到与保号", "/retention"), memberButton("账户安全", "/account_security")}}
+	rows := [][]map[string]any{{memberButton("账号与线路", "/lines"), memberButton("设备管理", "/devices")}, {memberButton("身份与权益", "/services"), memberButton("账户安全", "/account_security")}, {memberButton("签到与保号", "/retention"), memberButton("积分商店", "/points")}}
 	a.memberSendButtons(ctx, c.ChatID, text, rows)
 }
 
@@ -113,7 +117,7 @@ func (a *App) telegramMemberMore(ctx context.Context, c telegramCommandCtx) {
 	rows := [][]map[string]any{}
 	for _, v := range a.store().Services().Items {
 		if v.Enabled {
-			rows = append(rows, []map[string]any{memberButton("音乐、小说与专属影视", "/services")})
+			rows = append(rows, []map[string]any{memberButton("身份与独立权益", "/services")})
 			break
 		}
 	}

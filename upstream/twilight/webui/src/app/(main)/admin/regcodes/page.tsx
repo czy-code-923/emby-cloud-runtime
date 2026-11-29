@@ -1463,7 +1463,7 @@ export default function AdminRegcodesPage() {
                           {code.code}
                         </code>
                         <span className="mt-2 flex flex-wrap gap-1">
-                          {getTypeBadge(code.type)}
+                          {getTypeBadge(code.type)}{code.identity_title&&<span className="ml-2 text-xs text-muted-foreground">{code.identity_title}{code.whitelist_action?" · "+t(code.whitelist_action==="register"?"v9.registerCodes":"v9.renewCodes"):""}</span>}
                           {getStatusBadge(code)}
                           {getSourceBadge(code)}
                           {regcodeTargetLabel(code) ? <Badge variant="secondary">{t("adminRegcodes.onlyTargetPrefix")}{regcodeTargetLabel(code)}</Badge> : null}
@@ -1639,7 +1639,7 @@ export default function AdminRegcodesPage() {
                       <td className="px-4 py-3 align-top">
                         <div className="space-y-2">
                           <div className="flex flex-wrap gap-1">
-                            {getTypeBadge(code.type)}
+                            {getTypeBadge(code.type)}{code.identity_title&&<span className="ml-2 text-xs text-muted-foreground">{code.identity_title}{code.whitelist_action?" · "+t(code.whitelist_action==="register"?"v9.registerCodes":"v9.renewCodes"):""}</span>}
                             {getSourceBadge(code)}
                             {code.is_decoy ? <Badge variant="destructive">{t("adminRegcodes.badgeFake")}</Badge> : <Badge variant="outline">{t("adminRegcodes.badgeNormal")}</Badge>}
                           </div>

@@ -16,6 +16,10 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 		return
 	}
 	p := current(r)
+	if p.User.Role == store.RoleAdmin {
+		fail(w, 403, "管理员不能使用注册或续期码，请在后台直接管理媒体账号")
+		return
+	}
 	if a.requireEmailVerified(w, p.User) {
 		return
 	}
@@ -72,7 +76,26 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 	}
 	codeType := int(numeric(preview["type"]))
 	paidReg, _ := a.store().RegCode(code)
-	paidWhitelist := source == "regcode" && codeType == 3 && paidReg.Source == "commerce"
+	if !store.ValidWhitelistAction(paidReg) {
+		fail(w, 400, "卡码身份用途无效")
+		return
+	}
+	if paidReg.WhitelistAction != "" {
+		history := p.User.Role == store.RoleWhitelist || p.User.WhitelistUntil > 0
+		if p.User.Role == store.RoleWhitelist && p.User.WhitelistUntil == 0 {
+			fail(w, 409, "已是永久白名单，无需重复兑换")
+			return
+		}
+		if paidReg.WhitelistAction == "register" && history {
+			fail(w, 409, "已有白名单开通记录，请使用白名单续期码")
+			return
+		}
+		if paidReg.WhitelistAction == "renew" && (!history || p.User.EmbyID == "") {
+			fail(w, 409, "请先使用白名单注册码开通，再使用白名单续期码")
+			return
+		}
+	}
+	paidWhitelist := source == "regcode" && codeType == 3 && (paidReg.Source == "commerce" || paidReg.WhitelistAction != "")
 	mainActivation := source == "regcode" && codeType == 1 && p.User.EmbyID != "" && p.User.MainMembershipMissing
 	grantsEmby := codeGrantsEmbyRegistration(source, codeType) && !(codeType == 3 && p.User.EmbyID != "") && !mainActivation
 	if codeType == 2 && p.User.MainMembershipMissing {
@@ -203,7 +226,11 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 					u.Role = store.RoleNormal
 				}
 				u.PendingEmby = u.EmbyID == ""
-				u.PendingEmbyDays = &days
+				if u.PendingEmby {
+					u.PendingEmbyDays = &days
+				} else {
+					u.PendingEmbyDays = nil
+				}
 			case 3:
 				u.MainMembershipMissing = false
 				u.PendingServiceID = ""
@@ -307,7 +334,7 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 	data := preview
 	// Entitlements are committed once. Remote reconciliation failure must not
 	// ask the member to redeem again or consume another code.
-	if u.EmbyID != "" && (u.Role != p.User.Role || (u.EmbyDisabled && u.EmbyAutoDisabled)) {
+	if u.EmbyID != "" && (mainActivation || u.Role != p.User.Role || (u.EmbyDisabled && u.EmbyAutoDisabled)) {
 		ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 		pending := false
 		if u.EmbyDisabled && u.EmbyAutoDisabled && a.embyShouldEnableUser(u) {

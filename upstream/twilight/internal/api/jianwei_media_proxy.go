@@ -111,7 +111,11 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 		return
 	}
 	var scope *mediaRouteScope
-	proxyUser, _ := a.store().User(p.UID)
+	proxyUser, proxyFound := a.store().User(p.UID)
+	if p.UID > 0 && (!proxyFound || !proxyUser.Active || proxyUser.EmbyID == "" || proxyUser.EmbyDisabled && !proxyUser.EmbyAutoDisabled || !a.embyShouldEnableUser(proxyUser)) {
+		fail(w, 403, "媒体账号不可用或权益已到期")
+		return
+	}
 	if ids, restricted := a.playbackRouteScope(normalizedPlaybackHost(&url.URL{Scheme: "https", Host: p.Host})); restricted && p.UID > 0 && !store.FullMediaAccess(proxyUser, time.Now().Unix()) {
 		u, found := a.store().User(p.UID)
 		if !found || !u.Active || u.EmbyID == "" {

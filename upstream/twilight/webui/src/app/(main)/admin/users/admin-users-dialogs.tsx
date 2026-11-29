@@ -26,6 +26,7 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { api, type UserInfo } from "@/lib/api";
 import { MemberSecurityReset } from "@/components/admin/member-security-reset";
+import {UserIdentities} from "@/components/admin/user-identities";
 import { formatDate } from "@/lib/utils";
 
 export interface EditUserForm {
@@ -61,7 +62,7 @@ export function EditUserDialog({
   const {t}=useI18n();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle>编辑用户信息</DialogTitle>
           <DialogDescription>
@@ -113,6 +114,7 @@ export function EditUserDialog({
             </Label>
           </div>
         </div>
+        {open&&user&&<UserIdentities uid={user.uid}/>}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             取消

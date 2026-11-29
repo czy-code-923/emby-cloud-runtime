@@ -8,6 +8,11 @@ import (
 // Paid-code delivery must survive an import with the original encryption key.
 // Reject an incompatible key before replacing any business data.
 func ValidateShopBackup(state State, configuredKey ...string) error {
+	for _, r := range state.RegCodes {
+		if !ValidWhitelistAction(r) {
+			return fmt.Errorf("invalid whitelist code action")
+		}
+	}
 	if err := ValidatePlaybackRoutes(state.PlaybackRoutes); err != nil {
 		return fmt.Errorf("invalid playback routes backup: %w", err)
 	}

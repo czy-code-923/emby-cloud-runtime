@@ -483,6 +483,9 @@ func (s *Store) refundSourceLocked(o *ShopOrder, now int64) error {
 }
 
 func (s *Store) CreatePointsOrder(uid int64, id, sku, requestKey, codeKey, cipher string, now int64, expectedCost ...int) (ShopOrder, error) {
+	return s.CreatePointsOrderWithCapacity(uid, id, sku, requestKey, codeKey, cipher, now, -1, false, expectedCost...)
+}
+func (s *Store) CreatePointsOrderWithCapacity(uid int64, id, sku, requestKey, codeKey, cipher string, now int64, limit int, countActive bool, expectedCost ...int) (ShopOrder, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var result ShopOrder
@@ -514,6 +517,9 @@ func (s *Store) CreatePointsOrder(uid int64, id, sku, requestKey, codeKey, ciphe
 			product, cost, err = s.servicePointsProductLocked(u, sku, now)
 			if err != nil {
 				return err
+			}
+			if u.EmbyID == "" && !u.PendingEmby && limit > 0 && s.embyOccupancyLocked(EmbyOccupancyOptions{ExcludeUID: uid, CountActiveUsers: countActive}) >= limit {
+				return ErrEmbyCapacityReached
 			}
 		}
 		if len(expectedCost) < 1 || len(expectedCost) > 2 || expectedCost[0] != cost || (isService && (len(expectedCost) != 2 || expectedCost[1] != product.Days)) {

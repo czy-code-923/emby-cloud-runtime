@@ -23,6 +23,6 @@ export function PlaybackRouteManager(){
    {rule?.restricted?<div className="space-y-3"><div className="grid gap-2 sm:grid-cols-2">{data.libraries.map(lib=><label key={lib.id} className="flex min-w-0 items-start gap-2 rounded-xl border bg-background p-3 text-sm"><input type="checkbox" className="mt-1 shrink-0" checked={rule.library_ids.includes(lib.id)} onChange={e=>update(entry.host,{library_ids:e.target.checked?[...rule.library_ids,lib.id]:rule.library_ids.filter(v=>v!==lib.id)})}/><span className="min-w-0 break-words">{lib.name}<small className="mt-1 block text-muted-foreground">{lib.type||t("v13.library")}</small></span></label>)}</div>{!rule.library_ids.length&&<p className="text-sm text-amber-600 dark:text-amber-400">{t("v13.emptyScope")}</p>}</div>:<p className="text-sm text-muted-foreground">{t("v13.inheritScope")}</p>}
   </fieldset>})}</div>
   {data&&!data.entries.length&&<p className="text-sm text-muted-foreground">{t("v13.noLines")}</p>}
-  <p className="text-xs leading-relaxed text-muted-foreground">{t("v13.routeBoundary")}</p><Button disabled={busy||!data||!data.libraries_available} onClick={()=>void save()}>{t("v13.saveRoutes")}</Button>
+  <p className="text-xs leading-relaxed text-muted-foreground">{t("v14.routeBoundary")}</p><Button disabled={busy||!data||!data.libraries_available} onClick={()=>void save()}>{t("v13.saveRoutes")}</Button>
  </CardContent></Card>;
 }

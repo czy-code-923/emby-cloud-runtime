@@ -21,7 +21,7 @@ export function MembershipCatalog({catalog,logged,busy,eligibility,onPurchase}:{
  const title=(type:number)=>t(type===4?"v10.serviceCategory":type===1?"v8.categoryRegister":type===2?"v8.categoryRenew":"v8.categoryWhite");
  const reason=(p:ShopProduct)=>p.recommendation||t(p.service_id?"v10.serviceReason":p.kind===1?"v8.reasonRegister":p.kind===2?"v8.reasonRenew":"v8.reasonWhite");
  const protectedPurchase=!!eligibility?.protected;
- const eligible=(p:ShopProduct)=>p.service_id?!!eligibility?.eligible_service_products?.includes(p.id):p.kind===1?!eligibility?.has_emby:p.kind===2?!!eligibility?.has_emby&&!protectedPurchase:!protectedPurchase;
+ const eligible=(p:ShopProduct)=>p.service_id?!!eligibility?.eligible_service_products?.includes(p.id):p.kind===1?(!eligibility?.has_emby||!!eligibility.main_membership_missing):p.kind===2?!!eligibility?.has_emby&&!eligibility.main_membership_missing&&!protectedPurchase:!protectedPurchase;
  const blocked=(p:ShopProduct)=>p.service_id?t("v10.serviceIneligible"):p.kind===1?t("v8.alreadyRegistered"):protectedPurchase?t("v8.noPurchaseRequired"):t("v8.registerFirst");
  const inCategory=(p:ShopProduct,k:number)=>k===4?!!p.service_id:!p.service_id&&p.kind===k;
  const items=catalog?.products.filter(p=>inCategory(p,kind))||[];

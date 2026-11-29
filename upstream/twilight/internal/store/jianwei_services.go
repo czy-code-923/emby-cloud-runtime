@@ -69,6 +69,7 @@ func (s *Store) Services() ServiceState {
 		v.Items = defaultMemberServices()
 	}
 	for i := range v.Items {
+		v.Items[i].Title = ServiceTitle(v.Items[i])
 		v.Items[i].LibraryIDs = append([]string{}, v.Items[i].LibraryIDs...)
 		v.Items[i].Lines = append([]string{}, v.Items[i].Lines...)
 	}
@@ -96,8 +97,14 @@ func validateMemberServices(items []MemberService) error {
 		return ErrInvalid
 	}
 	seen := map[string]bool{}
+	titles := map[string]bool{}
 	hosts := map[string]bool{}
 	for _, v := range items {
+		title := strings.ToLower(strings.TrimSpace(ServiceTitle(v)))
+		if titles[title] || title == "管理员" || title == "白名单" || title == "白名单用户" || title == "普通用户" || title == "admin" || title == "administrator" || title == "whitelist" {
+			return fmt.Errorf("独立身份称号不能重复或冒用管理员、白名单及普通用户")
+		}
+		titles[title] = true
 		if !serviceIDValid(v.ID) || seen[v.ID] || strings.TrimSpace(v.Name) == "" || len(v.Name) > 120 || len(v.Title) > 120 || strings.ContainsAny(v.Title, "\r\n") || len(v.LibraryIDs) > 64 || len(v.Lines) > 16 || v.Days < 1 || v.Days > 3650 || v.Points < 0 || v.Points > 10000000 {
 			return ErrInvalid
 		}
@@ -146,7 +153,7 @@ func (s *Store) serviceShopEligibleLocked(u User, p ShopProduct, now int64) bool
 	if u.EmbyID == "" && !u.PendingEmby && u.EmbyGrantLocked {
 		return false
 	}
-	return p.Kind == 1 && v.RegisterEnabled && end == 0 || p.Kind == 2 && v.RenewEnabled && end != 0 && end >= 0 && u.EmbyID != ""
+	return p.Kind == 1 && v.RegisterEnabled && end == 0 || p.Kind == 2 && v.RenewEnabled && end > 0 && (u.EmbyID != "" || u.PendingEmby && u.MainMembershipMissing)
 }
 
 func (s *Store) SaveServices(items []MemberService, revision int64) error {
@@ -284,7 +291,7 @@ func (s *Store) servicePointsProductLocked(u User, sku string, now int64) (ShopP
 	if s.state.Services.Grants[u.UID][id] != 0 {
 		kind = 2
 	}
-	if kind == 1 && !v.RegisterEnabled || kind == 2 && (!v.RenewEnabled || u.EmbyID == "") {
+	if kind == 1 && !v.RegisterEnabled || kind == 2 && (!v.RenewEnabled || u.EmbyID == "" && !(u.PendingEmby && u.MainMembershipMissing)) {
 		return ShopProduct{}, 0, ErrInvalid
 	}
 	return ShopProduct{ID: "points-" + sku, Name: v.Name + "权益卡", ServiceID: id, Kind: kind, Days: v.Days, Stock: -1, Enabled: true}, v.Points, nil
