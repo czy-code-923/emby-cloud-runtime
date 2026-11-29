@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"github.com/prejudice-studio/twilight/internal/store"
 	"html"
 	"regexp"
 	"strings"
@@ -67,7 +68,9 @@ func (a *App) telegramMemberAccountInfo(ctx context.Context, c telegramCommandCt
 	}
 	text := fmt.Sprintf("见微 · 我的 Emby\n\n· 📊 当前状态 | %s\n· 💠 Emby账号 | %s\n· 🏷 账户类别 | %s\n· 🍒 可用积分 | %d", status, firstNonEmpty(user.EmbyUsername, "尚未开通"), a.memberTitleLabel(user), a.store().Wallet(user.UID).Available)
 	if user.EmbyID != "" {
-		if user.MainMembershipMissing {
+		if store.FullMediaAccess(user, time.Now().Unix()) {
+			text += "\n· 🌐 观影范围 | 所有线路 · 所有媒体库"
+		} else if user.MainMembershipMissing {
 			text += "\n· 🎬 普通影视 | 尚未开通"
 		} else {
 			text += "\n· 🗓 影视有效期 | " + telegramExpiryTimeLabel(user.ExpiredAt)
