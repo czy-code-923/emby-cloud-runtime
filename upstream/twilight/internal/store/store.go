@@ -5494,7 +5494,7 @@ func (s *Store) consumableRegCodeLocked(code string, uid, telegramID, now int64)
 	}
 	for _, order := range s.state.ShopOrders {
 		if order.CodeKey == code {
-			if order.Status != "issued" || order.RedeemedAt > 0 || order.UID != uid || r.ServiceID != order.Product.ServiceID || r.Type != order.Product.Kind || r.Days != order.Product.Days || r.TargetUID != order.UID {
+			if order.Status != "issued" || order.RedeemedAt > 0 || order.UID != uid || r.ServiceID != order.Product.ServiceID || r.WhitelistAction != order.Product.WhitelistAction || r.Type != order.Product.Kind || r.Days != order.Product.Days || r.TargetUID != order.UID {
 				return RegCode{}, ErrConflict
 			}
 		}

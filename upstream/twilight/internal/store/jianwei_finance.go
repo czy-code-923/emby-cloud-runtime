@@ -502,7 +502,7 @@ func (s *Store) CreatePointsOrderWithCapacity(uid int64, id, sku, requestKey, co
 			}
 		}
 		u, ok := s.state.Users[uid]
-		if !ok || !u.Active || !strings.HasPrefix(sku, "svc-") && (u.EmbyID == "" || u.MainMembershipMissing || u.ExpiredAt < 0 || u.Role == RoleAdmin) || u.EmbyDisabled && !u.EmbyAutoDisabled {
+		if !ok || !u.Active || !strings.HasPrefix(sku, "svc-") && !strings.HasPrefix(sku, "catalog-") && (u.EmbyID == "" || u.MainMembershipMissing || u.ExpiredAt < 0 || u.Role == RoleAdmin) || u.EmbyDisabled && !u.EmbyAutoDisabled {
 			return ErrEmbyRequired
 		}
 		if len(requestKey) < 16 || len(requestKey) > 80 || len(id) < 16 || len(codeKey) != 64 || cipher == "" {
@@ -511,6 +511,7 @@ func (s *Store) CreatePointsOrderWithCapacity(uid int64, id, sku, requestKey, co
 		p := s.state.Retention.Policy
 		cost, seconds := retentionCard(p, sku)
 		product := ShopProduct{ID: "points-" + sku, Name: map[string]string{"month": "积分月卡", "quarter": "积分季卡", "year": "积分年卡"}[sku], Kind: 2, Days: int(seconds / 86400), Stock: -1, Enabled: true}
+		isCatalog := strings.HasPrefix(sku, "catalog-")
 		isService := strings.HasPrefix(sku, "svc-")
 		if isService {
 			var err error
@@ -522,10 +523,20 @@ func (s *Store) CreatePointsOrderWithCapacity(uid int64, id, sku, requestKey, co
 				return ErrEmbyCapacityReached
 			}
 		}
-		if len(expectedCost) < 1 || len(expectedCost) > 2 || expectedCost[0] != cost || (isService && (len(expectedCost) != 2 || expectedCost[1] != product.Days)) {
+		if isCatalog {
+			var err error
+			product, cost, err = s.catalogPointsProductLocked(u, sku, now)
+			if err != nil {
+				return err
+			}
+			if u.EmbyID == "" && !u.PendingEmby && limit > 0 && s.embyOccupancyLocked(EmbyOccupancyOptions{ExcludeUID: uid, CountActiveUsers: countActive}) >= limit {
+				return ErrEmbyCapacityReached
+			}
+		}
+		if len(expectedCost) < 1 || len(expectedCost) > 2 || expectedCost[0] != cost || ((isService || isCatalog) && (len(expectedCost) != 2 || expectedCost[1] != product.Days)) {
 			return ErrConflict
 		}
-		if (!isService && !p.Enabled) || cost <= 0 {
+		if (!isService && !isCatalog && !p.Enabled) || cost <= 0 {
 			return ErrInvalid
 		}
 		if s.availablePointsLocked(uid) < cost {
@@ -538,7 +549,7 @@ func (s *Store) CreatePointsOrderWithCapacity(uid int64, id, sku, requestKey, co
 			return ErrConflict
 		}
 		result = ShopOrder{ID: id, UID: uid, Revision: 1, RequestKey: requestKey, Product: product, Channel: "points", Status: "issued", CreatedAt: now, UpdatedAt: now, CodeKey: codeKey, CodeCipher: cipher, PointsCost: cost}
-		s.state.RegCodes[codeKey] = RegCode{Code: codeKey, ServiceID: product.ServiceID, Type: product.Kind, Days: product.Days, UseCountLimit: 1, Active: true, TargetUID: uid, TargetTelegramID: u.TelegramID, Source: "commerce", CreatedAt: now, CreatedTime: now, ValidityTime: 30 * 24, Note: "shop:" + id}
+		s.state.RegCodes[codeKey] = RegCode{Code: codeKey, WhitelistAction: product.WhitelistAction, ServiceID: product.ServiceID, Type: product.Kind, Days: product.Days, UseCountLimit: 1, Active: true, TargetUID: uid, TargetTelegramID: u.TelegramID, Source: "commerce", CreatedAt: now, CreatedTime: now, ValidityTime: 30 * 24, Note: "shop:" + id}
 		si := s.state.Signin[uid]
 		si.UID = uid
 		si.Points -= cost

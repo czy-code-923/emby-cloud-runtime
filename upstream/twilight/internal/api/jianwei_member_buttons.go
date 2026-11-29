@@ -146,6 +146,10 @@ func (a *App) telegramMemberStatus(ctx context.Context, c telegramCommandCtx) {
 	}
 	a.memberSendButtons(ctx, c.ChatID, message, [][]map[string]any{{memberButton("刷新状态", "/service")}})
 }
+func pointsButtonRef(sku string) string {
+	sum := sha256.Sum256([]byte(sku))
+	return fmt.Sprintf("p%x", sum[:5])
+}
 func (a *App) telegramPoints(ctx context.Context, c telegramCommandCtx) {
 	u, found := a.store().FindUserByTelegramID(c.FromID)
 	if !found || !u.Active {
@@ -153,12 +157,20 @@ func (a *App) telegramPoints(ctx context.Context, c telegramCommandCtx) {
 	}
 	w := a.store().Wallet(u.UID)
 	items := a.memberPointsItems(effectiveMember(u))
-	p := a.store().RetentionPolicy()
 	rows := [][]map[string]any{}
-	text := fmt.Sprintf("见微 Emby · 积分商店\n\n· 🍒 可用积分 | %d\n· 🧊 冻结积分 | %d · 总额 %d\n· 🎟 月卡 | %d积分 / 30天\n· 🎫 季卡 | %d积分 / 90天\n· 🗓 年卡 | %d积分 / 365天\n\n扣分后生成本人专属权益码，核销后保留剩余时长并增加免保号时长。", w.Available, w.Frozen, w.Balance, p.MonthPoints, p.QuarterPoints, p.YearPoints)
+	text := fmt.Sprintf("见微 · 积分商店\n\n· 🍒 可用积分 | %d\n· 🧊 冻结积分 | %d\n\n选择本人需要的身份和卡种。\n确认扣分后发本人专属码，使用后权益生效。", w.Available, w.Frozen)
+	resolve := func(ref string) string {
+		for _, item := range items {
+			sku := asString(item["id"])
+			if sku == ref || pointsButtonRef(sku) == ref {
+				return sku
+			}
+		}
+		return ""
+	}
 	if len(c.Args) == 2 && c.Args[0] == "confirm" {
 		sku := strings.Split(c.Args[1], ":")
-		if (len(sku) != 3 && len(sku) != 4) || (len(sku[1]) != 16 && !(len(sku[1]) == 12 && strings.HasPrefix(sku[0], "svc-"))) {
+		if (len(sku) != 3 && len(sku) != 4) || (len(sku[1]) != 16 && len(sku[1]) != 12) {
 			return
 		}
 		requestID := sku[1]
@@ -169,7 +181,7 @@ func (a *App) telegramPoints(ctx context.Context, c telegramCommandCtx) {
 		if len(sku) == 4 {
 			expectedDays = financeUID(sku[3])
 		}
-		success, message, data := a.invokeMember(ctx, u, a.handlePointsPurchase, map[string]any{"sku": sku[0], "request_id": requestID, "confirm": true, "expected_cost": financeUID(sku[2]), "expected_days": expectedDays})
+		success, message, data := a.invokeMember(ctx, u, a.handlePointsPurchase, map[string]any{"sku": resolve(sku[0]), "request_id": requestID, "confirm": true, "expected_cost": financeUID(sku[2]), "expected_days": expectedDays})
 		text = message
 		if success {
 			d, _ := data.(map[string]any)
@@ -177,8 +189,8 @@ func (a *App) telegramPoints(ctx context.Context, c telegramCommandCtx) {
 			text += "\n\n" + code
 			rows = append(rows, []map[string]any{memberButton("立即使用此码", "/points_redeem "+asString(d["id"]))})
 		}
-	} else if len(c.Args) == 1 {
-		sku := c.Args[0]
+	} else if len(c.Args) == 1 && c.Args[0] != "page" && !strings.HasPrefix(c.Args[0], "page-") {
+		sku := resolve(c.Args[0])
 		cost := 0
 		days := 0
 		can := false
@@ -192,28 +204,55 @@ func (a *App) telegramPoints(ctx context.Context, c telegramCommandCtx) {
 			}
 		}
 		if cost <= 0 || !can {
-			a.memberSendButtons(ctx, c.ChatID, "此商品尚未启用、已包含此服务或需先开通统一Emby账号；没有扣分。", nil)
+			a.memberSendButtons(ctx, c.ChatID, "此商品当前不可兑换：可能未上架、身份已包含，或注册／续期用途不匹配。没有扣分。", nil)
 			return
 		}
-		text = fmt.Sprintf("见微 · 积分兑换\n\n%s · %d天 · %d积分\n可用积分%d，兑换后发本人专属单次码。", label, days, cost, w.Available)
+		period := fmt.Sprintf("%d天", days)
+		if days == -1 {
+			period = "永久"
+		}
+		text = fmt.Sprintf("见微 · 积分兑换\n\n· 🎟 商品 | %s\n· 🗓 有效期 | %s\n· 🍒 所需积分 | %d\n· 💰 当前可用 | %d\n\n卡码绑定本人及对应身份，不会改动其他权益。", label, period, cost, w.Available)
 		if w.Available < cost {
 			a.memberSendButtons(ctx, c.ChatID, fmt.Sprintf("可用积分%d，本卡需要%d积分，还差%d积分；没有扣分。", w.Available, cost, cost-w.Available), [][]map[string]any{{memberButton("每日签到", "/signin"), memberButton("返回积分商店", "/points")}})
 			return
 		}
 		nonce := fmt.Sprintf("%016x", time.Now().UnixNano())
 		suffix := ""
-		if strings.HasPrefix(sku, "svc-") {
+		if strings.HasPrefix(sku, "svc-") || strings.HasPrefix(sku, "catalog-") {
 			nonce = nonce[4:]
 			suffix = ":" + fmt.Sprint(days)
 		}
 
 		text += "\n\n确认兑换？本次将扣除对应可用积分。"
-		rows = append(rows, []map[string]any{memberButton("确认扣分并发码", "/points confirm "+sku+":"+nonce+":"+fmt.Sprint(cost)+suffix), memberButton("取消", "/points")})
+		rows = append(rows, []map[string]any{memberButton("确认扣分并发码", "/points confirm "+pointsButtonRef(sku)+":"+nonce+":"+fmt.Sprint(cost)+suffix), memberButton("取消", "/points")})
 	} else {
+		available := []map[string]any{}
 		for _, item := range items {
 			if item["can_purchase"] == true {
-				rows = append(rows, []map[string]any{memberButton(fmt.Sprintf("%s · %v积分", item["name"], item["points"]), "/points "+asString(item["id"]))})
+				available = append(available, item)
 			}
+		}
+		page := 1
+		if len(c.Args) == 1 && strings.HasPrefix(c.Args[0], "page-") {
+			page, _ = strconv.Atoi(strings.TrimPrefix(c.Args[0], "page-"))
+		}
+		pages := max(1, (len(available)+5)/6)
+		page = clamp(page, 1, pages)
+		for _, item := range available[(page-1)*6 : min(page*6, len(available))] {
+			rows = append(rows, []map[string]any{memberButton(fmt.Sprintf("%s · %v积分", item["name"], item["points"]), "/points "+pointsButtonRef(asString(item["id"])))})
+		}
+		nav := []map[string]any{}
+		if page > 1 {
+			nav = append(nav, memberButton("上一页", fmt.Sprintf("/points page-%d", page-1)))
+		}
+		if page < pages {
+			nav = append(nav, memberButton("下一页", fmt.Sprintf("/points page-%d", page+1)))
+		}
+		if len(nav) > 0 {
+			rows = append(rows, nav)
+		}
+		if len(available) == 0 {
+			text += "\n\n当前没有适合此账号的在售积分卡。"
 		}
 	}
 	a.memberSendButtons(ctx, c.ChatID, text, rows)

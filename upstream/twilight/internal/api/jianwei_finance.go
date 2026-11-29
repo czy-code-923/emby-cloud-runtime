@@ -33,7 +33,7 @@ func (a *App) handleFinance(w http.ResponseWriter, r *http.Request, _ Params) {
 		if len(eligible) >= 500 {
 			break
 		}
-		if u.Active && u.Role == store.RoleNormal && u.ExpiredAt >= 0 && u.EmbyID != "" && (!u.EmbyDisabled || u.EmbyAutoDisabled) {
+		if u.Active && !u.MainMembershipMissing && u.Role == store.RoleNormal && u.ExpiredAt >= 0 && u.EmbyID != "" && (!u.EmbyDisabled || u.EmbyAutoDisabled) {
 			eligible = append(eligible, map[string]any{"uid": u.UID, "username": u.Username})
 		}
 	}
@@ -129,6 +129,13 @@ func (a *App) memberPointsItems(u store.User) []map[string]any {
 		}
 		_, _, e := a.store().ServicePointsProduct(u, "svc-"+v.ID, time.Now().Unix())
 		items = append(items, map[string]any{"id": "svc-" + v.ID, "service_id": v.ID, "name": v.Name + "权益卡", "points": v.Points, "days": v.Days, "can_purchase": e == nil})
+	}
+	for _, v := range a.store().ShopConfiguration().Products {
+		if !v.PointsEnabled {
+			continue
+		}
+		_, _, e := a.store().CatalogPointsProduct(u, "catalog-"+v.ID, time.Now().Unix())
+		items = append(items, map[string]any{"id": "catalog-" + v.ID, "name": v.Name, "points": v.PointsPrice, "days": v.Days, "service_id": v.ServiceID, "kind": v.Kind, "whitelist_action": v.WhitelistAction, "can_purchase": e == nil})
 	}
 	return items
 }

@@ -61,7 +61,7 @@ func (s *Store) ShopEligibleProductIDs(uid int64) []string {
 		return ids
 	}
 	for _, p := range s.state.Shop.Products {
-		if p.ServiceID != "" && p.Enabled && s.serviceShopEligibleLocked(u, p, time.Now().Unix()) {
+		if p.Enabled && s.catalogEligibleLocked(u, p, time.Now().Unix()) {
 			ids = append(ids, p.ID)
 		}
 	}

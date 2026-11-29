@@ -4274,5 +4274,14 @@
     "linesCount": "{count} routes",
     "routeBoundary": "These library scopes apply to tier 2 identities. Administrators and active whitelist members access all libraries. Other members receive the intersection of their active identities and the current route, and cannot use another identity’s routes.",
     "whitelistIdentity": "Whitelist member (tier 1)"
+  },
+  "v15": {
+    "whitePurpose": "Whitelist purpose",
+    "legacyWhite": "Whitelist entitlement (legacy)",
+    "pointsListed": "List in points shop",
+    "pointsPrice": "Points price",
+    "catalogHelp": "Cash and points listings are independent; identity, purpose, duration and stock are shared. Cash orders require approval; point orders debit and issue a code automatically.",
+    "accountOverview": "MY MEDIA ACCOUNT",
+    "redeemBoundary": "The code belongs to your selected identity. Renewal preserves remaining time and leaves other identities unchanged."
   }
 }

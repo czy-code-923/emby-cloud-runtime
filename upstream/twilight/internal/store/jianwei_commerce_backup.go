@@ -29,13 +29,13 @@ func ValidateShopBackup(state State, configuredKey ...string) error {
 			return fmt.Errorf("service policy owner missing")
 		}
 	}
-	if len(state.Shop.Products) > 24 || len(state.Shop.Channels) > 8 || len(state.ShopOrders) > 100000 {
+	if len(state.Shop.Products) > 128 || len(state.Shop.Channels) > 8 || len(state.ShopOrders) > 100000 {
 		return fmt.Errorf("invalid commerce backup size")
 	}
 	receipts := map[string]bool{}
 	codes := map[string]bool{}
 	for id, o := range state.ShopOrders {
-		if id != o.ID || o.UID <= 0 || o.Revision < 1 || !ValidShopProductDays(o.Product) || (o.Product.PriceCents < 1 && o.PointsCost <= 0) || (o.Product.Kind != 1 && o.Product.Kind != 2 && o.Product.Kind != 3) {
+		if id != o.ID || o.UID <= 0 || o.Revision < 1 || !validProductCommerce(o.Product) || !ValidShopProductDays(o.Product) || (o.Product.PriceCents < 1 && o.PointsCost <= 0) || (o.Product.Kind != 1 && o.Product.Kind != 2 && o.Product.Kind != 3) {
 			return fmt.Errorf("invalid commerce order backup")
 		}
 		switch o.Status {

@@ -11,15 +11,19 @@ import (
 )
 
 type ShopProduct struct {
-	ServiceID      string `json:"service_id,omitempty"`
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	Kind           int    `json:"kind"` // 1 registration, 2 renewal. Whitelist is not sold implicitly.
-	Days           int    `json:"days"`
-	PriceCents     int64  `json:"price_cents"`
-	Enabled        bool   `json:"enabled"`
-	Stock          int    `json:"stock"` // -1 unlimited; otherwise includes pending reservations.
-	Recommendation string `json:"recommendation,omitempty"`
+	CatalogID       string `json:"catalog_id,omitempty"`
+	WhitelistAction string `json:"whitelist_action,omitempty"`
+	PointsEnabled   bool   `json:"points_enabled,omitempty"`
+	PointsPrice     int    `json:"points_price,omitempty"`
+	ServiceID       string `json:"service_id,omitempty"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Kind            int    `json:"kind"` // 1 registration, 2 renewal. Whitelist is not sold implicitly.
+	Days            int    `json:"days"`
+	PriceCents      int64  `json:"price_cents"`
+	Enabled         bool   `json:"enabled"`
+	Stock           int    `json:"stock"` // -1 unlimited; otherwise includes pending reservations.
+	Recommendation  string `json:"recommendation,omitempty"`
 }
 
 func ValidShopProductDays(p ShopProduct) bool {
@@ -118,13 +122,13 @@ func (s *Store) ShopConfiguration() ShopSettings {
 	return v
 }
 func (s *Store) SaveShopConfiguration(settings ShopSettings, expected int64) error {
-	if len(settings.Products) > 24 || len(settings.Instructions) > 4000 || len(settings.ReceivingAccount) > 100 || len(settings.Channel) > 60 {
+	if len(settings.Products) > 128 || len(settings.Instructions) > 4000 || len(settings.ReceivingAccount) > 100 || len(settings.Channel) > 60 {
 		return ErrInvalid
 	}
 	ids := map[string]bool{}
 	readyProduct := false
 	for _, p := range settings.Products {
-		if p.ID == "" || len(p.ID) > 40 || ids[p.ID] || strings.TrimSpace(p.Name) == "" || len(p.Name) > 120 || len(p.Recommendation) > 720 || !ValidShopProductDays(p) || p.PriceCents < 0 || (p.Enabled && p.PriceCents < 1) || p.PriceCents > 10000000 || (p.Kind != 1 && p.Kind != 2 && p.Kind != 3) || p.Stock < -1 {
+		if p.CatalogID != "" || !validProductCommerce(p) || p.ID == "" || len(p.ID) > 40 || ids[p.ID] || strings.TrimSpace(p.Name) == "" || len(p.Name) > 120 || len(p.Recommendation) > 720 || !ValidShopProductDays(p) || p.PriceCents < 0 || (p.Enabled && p.PriceCents < 1) || p.PriceCents > 10000000 || (p.Kind != 1 && p.Kind != 2 && p.Kind != 3) || p.Stock < -1 {
 			return ErrInvalid
 		}
 		ids[p.ID] = true
@@ -168,7 +172,7 @@ func (s *Store) SaveShopConfiguration(settings ShopSettings, expected int64) err
 				continue
 			}
 			service, exists := s.serviceLocked(p.ServiceID)
-			if !serviceIDValid(p.ServiceID) || p.Kind == 3 || p.Enabled && (!exists || !service.Enabled || p.Kind == 1 && !service.RegisterEnabled || p.Kind == 2 && !service.RenewEnabled) {
+			if !serviceIDValid(p.ServiceID) || p.Kind == 3 || (p.Enabled || p.PointsEnabled) && (!exists || !service.Enabled || p.Kind == 1 && !service.RegisterEnabled || p.Kind == 2 && !service.RenewEnabled) {
 				return ErrInvalid
 			}
 		}
@@ -236,6 +240,9 @@ func (s *Store) CreateShopOrder(uid int64, id, productID, requestKey string, rev
 				product = p
 			}
 		}
+		if !s.catalogEligibleLocked(u, product, time.Now().Unix()) {
+			return ErrInvalid
+		}
 		if product.ID == "" {
 			return ErrNotFound
 		}
@@ -261,7 +268,7 @@ func (s *Store) CreateShopOrder(uid int64, id, productID, requestKey string, rev
 			if o.UID == uid && active {
 				pending++
 			}
-			if o.Product.ID == productID {
+			if stockProductID(o.Product) == productID {
 				if active {
 					reserved++
 				}
@@ -389,7 +396,7 @@ func (s *Store) ConfirmShopPayment(id string, revision, admin, received, paidAt 
 		}
 		o.CheckedBy = admin
 		o.AdminNote = note
-		ready := ok && u.Active && u.TelegramID > 0
+		ready := ok && u.Active && u.TelegramID > 0 && s.catalogEligibleLocked(u, o.Product, time.Now().Unix())
 		if o.Product.ServiceID == "" && o.Product.Kind == 3 && ShopPurchaseProtected(u) {
 			ready = false
 		}
@@ -406,7 +413,7 @@ func (s *Store) ConfirmShopPayment(id string, revision, admin, received, paidAt 
 		}
 		occupied := 0
 		for _, other := range s.state.ShopOrders {
-			if other.ID != id && other.Product.ID == o.Product.ID && (orderReserves(other, time.Now().Unix()) || (other.CodeKey != "" && other.Status != "refunded")) {
+			if other.ID != id && stockProductID(other.Product) == stockProductID(o.Product) && (orderReserves(other, time.Now().Unix()) || (other.CodeKey != "" && other.Status != "refunded")) {
 				occupied++
 			}
 		}
@@ -438,6 +445,7 @@ func (s *Store) ConfirmShopPayment(id string, revision, admin, received, paidAt 
 		now := time.Now().Unix()
 		rc := RegCode{Code: codeKey, Type: o.Product.Kind, Days: o.Product.Days, UseCountLimit: 1, Active: true, TargetUID: o.UID, TargetTelegramID: u.TelegramID, Source: "commerce", CreatorUID: admin, CreatedAt: now, CreatedTime: now, ValidityTime: 30 * 24, Note: "shop:" + id}
 		rc.ServiceID = o.Product.ServiceID
+		rc.WhitelistAction = o.Product.WhitelistAction
 		s.state.RegCodes[codeKey] = rc
 		o.Status = "issued"
 		o.CodeKey = codeKey

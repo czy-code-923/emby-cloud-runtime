@@ -973,7 +973,7 @@ func (a *App) consumePendingEmbyEntitlementOnBind(u *store.User, before store.Us
 
 func (a *App) handleRegisterEmby(w http.ResponseWriter, r *http.Request, params Params) {
 	p := current(r)
-	if p.User.MainMembershipMissing && p.User.PendingEmby {
+	if p.User.MainMembershipMissing && p.User.PendingEmby && !store.FullMediaAccess(p.User, time.Now().Unix()) {
 		valid := false
 		grants := a.store().ServiceGrants(p.User.UID)
 		for _, v := range a.store().Services().Items {
