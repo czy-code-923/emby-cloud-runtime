@@ -105,7 +105,7 @@ func validateMemberServices(items []MemberService) error {
 			return fmt.Errorf("独立身份称号不能重复或冒用管理员、白名单及普通用户")
 		}
 		titles[title] = true
-		if !serviceIDValid(v.ID) || seen[v.ID] || strings.TrimSpace(v.Name) == "" || len(v.Name) > 120 || len(v.Title) > 120 || strings.ContainsAny(v.Title, "\r\n") || len(v.LibraryIDs) > 64 || len(v.Lines) > 16 || v.Days < 1 || v.Days > 3650 || v.Points < 0 || v.Points > 10000000 {
+		if !serviceIDValid(v.ID) || seen[v.ID] || strings.TrimSpace(v.Name) == "" || len(v.Name) > 120 || strings.ContainsAny(v.Name, "\r\n") || len(v.Title) > 120 || strings.ContainsAny(v.Title, "\r\n") || len(v.LibraryIDs) > 64 || len(v.Lines) > 16 || v.Days < 1 || v.Days > 3650 || v.Points < 0 || v.Points > 10000000 {
 			return ErrInvalid
 		}
 		seen[v.ID] = true

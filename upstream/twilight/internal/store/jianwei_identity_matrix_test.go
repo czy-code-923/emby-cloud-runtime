@@ -111,3 +111,40 @@ func TestJianweiIdentityAdministratorCannotRedeemAnyMediaCard(t *testing.T) {
 		}
 	}
 }
+
+func TestJianweiWhitelistPurposeRecheckedInsideTransaction(t *testing.T) {
+	s, u, _ := shopFixture(t, -1)
+	now := time.Now().Unix()
+	for _, code := range []string{"first-white", "stale-white-register"} {
+		if e := s.UpsertRegCode(RegCode{Code: code, Type: 3, WhitelistAction: "register", Days: 30, Active: true, UseCountLimit: 1}); e != nil {
+			t.Fatal(e)
+		}
+	}
+	_, _, e := s.ConsumeRegCodeAndUpdateUser("first-white", u.UID, u.TelegramID, func(v *User, _ RegCode) error {
+		v.Role, v.WhitelistUntil = RoleWhitelist, now+30*86400
+		return nil
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, _, e = s.ConsumeRegCodeAndUpdateUser("stale-white-register", u.UID, u.TelegramID, nil); e == nil {
+		t.Fatal("a stale registration preview bypassed current whitelist history")
+	}
+	r, _ := s.RegCode("stale-white-register")
+	if r.UseCount != 0 {
+		t.Fatal("rejected registration consumed the card")
+	}
+}
+
+func TestJianweiIncidentCannotCreateOrdinaryRightsForServiceOnlyUser(t *testing.T) {
+	s, u, now := retentionFixture(t)
+	_, e := s.UpdateUser(u.UID, func(v *User) error { v.MainMembershipMissing = true; return nil })
+	if e != nil {
+		t.Fatal(e)
+	}
+	v := ServiceIncident{ID: "service-only-incident", Title: "fixture", Reason: "scope boundary", UIDs: []int64{u.UID}, Start: now - 60, End: now, HoldUntil: now + 3600, Days: 1}
+	revision, _, _, _, _ := s.FinanceOverview()
+	if e = s.CreateIncident(v, revision); e == nil {
+		t.Fatal("ordinary compensation enrolled a service-only member")
+	}
+}

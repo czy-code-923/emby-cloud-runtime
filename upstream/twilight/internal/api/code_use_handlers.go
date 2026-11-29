@@ -190,6 +190,11 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 	}
 	var expiredBefore int64
 	updateUser := func(u *store.User, reg store.RegCode) error {
+		// Revalidate the preview under the transactional lock: administrative edits
+		// must not change a code's identity or duration between preview and consume.
+		if source == "regcode" && (reg.Type != paidReg.Type || reg.Days != paidReg.Days || reg.ServiceID != paidReg.ServiceID || reg.WhitelistAction != paidReg.WhitelistAction || reg.Source != paidReg.Source) {
+			return store.ErrConflict
+		}
 		expiredBefore = u.ExpiredAt
 		if source == "regcode" && reg.Type == 2 {
 			if err := validateSelfServiceRenewalTarget(*u); err != nil {
@@ -232,7 +237,11 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 					u.PendingEmbyDays = nil
 				}
 			case 3:
-				u.MainMembershipMissing = false
+				// A white-only newcomer must not acquire ordinary membership after
+				// the white entitlement expires. Preserve pre-existing ordinary rights.
+				if u.EmbyID == "" && !u.PendingEmby {
+					u.MainMembershipMissing = true
+				}
 				u.PendingServiceID = ""
 				if paidWhitelist {
 					if store.ShopPurchaseProtected(*u) {

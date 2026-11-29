@@ -5479,6 +5479,19 @@ func (s *Store) consumableRegCodeLocked(code string, uid, telegramID, now int64)
 	if !ok || !r.Active {
 		return RegCode{}, ErrNotFound
 	}
+	if !ValidWhitelistAction(r) {
+		return RegCode{}, ErrInvalid
+	}
+	if r.TargetUID != 0 && r.TargetUID != uid || r.TargetTelegramID != 0 && r.TargetTelegramID != telegramID {
+		return RegCode{}, ErrConflict
+	}
+	if r.WhitelistAction != "" {
+		u, exists := s.state.Users[uid]
+		history := exists && (u.Role == RoleWhitelist || u.WhitelistUntil > 0)
+		if exists && (u.Role == RoleAdmin || u.Role == RoleWhitelist && u.WhitelistUntil == 0) || r.WhitelistAction == "register" && history || r.WhitelistAction == "renew" && (!history || u.EmbyID == "") {
+			return RegCode{}, ErrConflict
+		}
+	}
 	for _, order := range s.state.ShopOrders {
 		if order.CodeKey == code {
 			if order.Status != "issued" || order.RedeemedAt > 0 || order.UID != uid || r.ServiceID != order.Product.ServiceID || r.Type != order.Product.Kind || r.Days != order.Product.Days || r.TargetUID != order.UID {
