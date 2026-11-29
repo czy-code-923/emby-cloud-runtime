@@ -502,7 +502,7 @@ func (s *Store) CreatePointsOrderWithCapacity(uid int64, id, sku, requestKey, co
 			}
 		}
 		u, ok := s.state.Users[uid]
-		if !ok || !u.Active || !strings.HasPrefix(sku, "svc-") && !strings.HasPrefix(sku, "catalog-") && (u.EmbyID == "" || u.MainMembershipMissing || u.ExpiredAt < 0 || u.Role == RoleAdmin) || u.EmbyDisabled && !u.EmbyAutoDisabled {
+		if !ok || !u.Active || u.RebindingInProgress || !strings.HasPrefix(sku, "svc-") && !strings.HasPrefix(sku, "catalog-") && (u.EmbyID == "" || u.MainMembershipMissing || u.ExpiredAt < 0 || FullMediaAccess(u, now)) || u.EmbyDisabled && !u.EmbyAutoDisabled {
 			return ErrEmbyRequired
 		}
 		if len(requestKey) < 16 || len(requestKey) > 80 || len(id) < 16 || len(codeKey) != 64 || cipher == "" {

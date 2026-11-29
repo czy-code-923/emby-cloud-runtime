@@ -30,6 +30,13 @@ func embyHardenManagedPolicy(policy map[string]any) {
 	}
 }
 
+// Direct/302 playback does not need a local transcoder or remux process.
+func embyForceDirectPlay(policy map[string]any) {
+	for _, key := range []string{"EnableVideoPlaybackTranscoding", "EnableAudioPlaybackTranscoding", "EnablePlaybackRemuxing"} {
+		policy[key] = false
+	}
+}
+
 func embyGrantAllLibraryAccess(policy map[string]any) {
 	policy["EnableAllFolders"] = true
 	policy["EnabledFolders"] = []string{}

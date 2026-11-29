@@ -2276,7 +2276,7 @@ export default function AdminUsersPage() {
             <div className="flex-1 hidden sm:block" />
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <BatchUserIdentities selection={selectedBatchTarget()} count={selectedCount} onSaved={()=>void loadUsers()}/>
+              <BatchUserIdentities selection={selectedBatchTarget()} count={selectedCount} onSaved={()=>{usersCacheRef.current.clear();void loadUsers()}}/>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" size="sm" disabled={selectedCount === 0} title="对已选用户执行批量操作">

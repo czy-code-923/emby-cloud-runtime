@@ -62,4 +62,10 @@ func TestJianweiLegacyPointsPlansEditableWithoutChangingRetentionOrOldCodes(t *t
 	if old.Product.Days != 45 || old.PointsCost != 350 {
 		t.Fatal("listing edit rewrote historical code")
 	}
+	if _, e = s.UpdateUser(u.UID, func(v *User) error { v.Role = RoleWhitelist; v.WhitelistUntil = now + 86400; return nil }); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = s.CreatePointsOrder(u.UID, "white-points-order01", "quarter", "white-points-request", strings.Repeat("d", 64), "fixture", now, 850, 90, int(s.ShopConfiguration().Revision)); e != ErrEmbyRequired {
+		t.Fatal("whitelist bypassed read-only points catalog", e)
+	}
 }
