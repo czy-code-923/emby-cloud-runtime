@@ -113,7 +113,7 @@ func (a *App) memberPointsItems(u store.User) []map[string]any {
 	items := []map[string]any{}
 	services := a.store().Services().Items
 	shop := a.store().ShopConfiguration()
-	base := u.EmbyID != "" && !u.MainMembershipMissing && u.Active && u.ExpiredAt >= 0 && u.Role != store.RoleAdmin && !store.ShopPurchaseProtected(u) && !u.RebindingInProgress && (!u.EmbyDisabled || u.EmbyAutoDisabled)
+	base := u.EmbyID != "" && !u.MainMembershipMissing && u.Active && u.ExpiredAt >= 0 && !store.FullMediaAccess(u, time.Now().Unix()) && !store.ShopPurchaseProtected(u) && !u.RebindingInProgress && (!u.EmbyDisabled || u.EmbyAutoDisabled)
 	for _, plan := range shop.LegacyPointsPlans {
 		if !plan.Enabled {
 			continue

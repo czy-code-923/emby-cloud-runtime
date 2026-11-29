@@ -9,7 +9,7 @@ func (a *App) pointsUnavailableReason(u store.User, item map[string]any) string 
 	if !u.Active || u.RebindingInProgress || u.EmbyDisabled && !u.EmbyAutoDisabled {
 		return "account_unavailable"
 	}
-	if store.FullMediaAccess(u, time.Now().Unix()) || store.ShopPurchaseProtected(u) {
+	if store.FullMediaAccess(u, time.Now().Unix()) || asString(item["service_id"]) == "" && store.ShopPurchaseProtected(u) {
 		return "included"
 	}
 	if numeric(item["kind"]) == 2 {

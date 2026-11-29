@@ -37,20 +37,33 @@ func TestJianweiPointsListedCardsRemainVisibleToAdminAndWrongPurpose(t *testing.
 	if e != nil {
 		t.Fatal(e)
 	}
-	for _, u := range []store.User{admin, normal} {
+	white, e := a.store().CreateUser(store.User{Username: "catalog-finite-white", Role: store.RoleWhitelist, Active: true, EmbyID: "finite-white", ExpiredAt: time.Now().Add(time.Hour).Unix(), WhitelistUntil: time.Now().Add(time.Hour).Unix()})
+	if e != nil {
+		t.Fatal(e)
+	}
+	permanent, e := a.store().CreateUser(store.User{Username: "catalog-permanent-normal", Role: store.RoleNormal, Active: true, EmbyID: "permanent-normal", ExpiredAt: -1})
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, u := range []store.User{admin, normal, white, permanent} {
 		listed := a.memberPointsItems(u)
 		found := 0
 		for _, item := range listed {
+			if u.UID == white.UID && (item["can_purchase"] != false || item["unavailable_reason"] != "included") {
+				t.Fatal("finite whitelist was offered a redundant purchase", item)
+			}
 			if asString(item["service_id"]) != "white-cinema" {
 				continue
 			}
 			found++
-			if u.Role == store.RoleAdmin {
+			if u.Role == store.RoleAdmin || u.UID == white.UID {
 				if item["can_purchase"] != false || item["unavailable_reason"] != "included" {
 					t.Fatal(item)
 				}
 			} else if numeric(item["kind"]) == 2 && item["unavailable_reason"] != "needs_identity" {
 				t.Fatal("renewal incorrectly activated an absent identity", item)
+			} else if numeric(item["kind"]) == 1 && item["can_purchase"] != true {
+				t.Fatal("ordinary membership blocked a new independent identity", item)
 			}
 		}
 		if found != 2 {
