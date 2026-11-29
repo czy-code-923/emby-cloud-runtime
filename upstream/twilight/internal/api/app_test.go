@@ -2998,6 +2998,9 @@ func TestTelegramMembershipRejoinManualReviewAndAutoEnable(t *testing.T) {
 		t.Fatal(err)
 	}
 	tg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveTelegramMembershipPreflightFixture(w, r) {
+			return
+		}
 		if r.URL.Path != "/bot123:ABC/getChatMember" {
 			t.Fatalf("unexpected telegram path: %s", r.URL.Path)
 		}
@@ -3046,6 +3049,9 @@ func TestTelegramMembershipEnforcementUsesConfiguredConcurrency(t *testing.T) {
 	var activeRequests int32
 	var maxActiveRequests int32
 	tg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveTelegramMembershipPreflightFixture(w, r) {
+			return
+		}
 		if r.URL.Path != "/bot123:ABC/getChatMember" {
 			t.Fatalf("unexpected telegram path: %s", r.URL.Path)
 		}

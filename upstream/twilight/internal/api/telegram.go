@@ -558,7 +558,14 @@ func (a *App) telegramMembershipMissingForChats(ctx context.Context, telegramID 
 			continue
 		}
 		status := strings.ToLower(member.Status)
-		if status == "left" || status == "kicked" {
+		present, known := telegramMemberPresence(member)
+		if !known {
+			return missing, fmt.Errorf("Telegram 成员状态暂时无法确认")
+		}
+		if !present {
+			if status == "restricted" {
+				status = "left"
+			}
 			missing = append(missing, chatID)
 			_ = a.store().MarkTelegramRosterLeft(chatID, telegramID, status)
 			continue
@@ -730,8 +737,8 @@ func telegramChatIDValue(value string) any {
 }
 
 func telegramMemberIsGone(member telegramChatMember) bool {
-	status := strings.ToLower(member.Status)
-	return status == "left" || status == "kicked"
+	present, known := telegramMemberPresence(member)
+	return known && !present
 }
 
 func telegramMemberIsAdminOrBot(member telegramChatMember) bool {

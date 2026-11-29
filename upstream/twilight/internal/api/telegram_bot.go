@@ -418,7 +418,14 @@ func (a *App) observeTelegramRoster(update *telegramUpdate) {
 	if !a.telegramRosterChatConfigured(event.Chat) {
 		return
 	}
-	if status == "left" || status == "kicked" {
+	present, known := telegramMemberPresence(event.NewChatMember)
+	if !known {
+		return
+	}
+	if !present {
+		if status == "restricted" {
+			status = "left"
+		}
 		_ = a.store().MarkTelegramRosterLeft(fmt.Sprint(chatID), user.ID, status)
 		return
 	}

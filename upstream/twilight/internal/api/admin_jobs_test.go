@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -46,6 +47,9 @@ func TestTelegramMembershipPendingRebindSkipsDisable(t *testing.T) {
 	}
 	var calls atomic.Int32
 	tg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveTelegramMembershipPreflightFixture(w, r) {
+			return
+		}
 		calls.Add(1)
 		_, _ = w.Write([]byte(`{"ok":true,"result":{"status":"left","user":{"id":42001,"is_bot":false}}}`))
 	}))
@@ -83,6 +87,9 @@ func TestTelegramMembershipRechecksRebindBeforeDisable(t *testing.T) {
 	checked := make(chan struct{})
 	release := make(chan struct{})
 	tg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveTelegramMembershipPreflightFixture(w, r) {
+			return
+		}
 		select {
 		case <-checked:
 		default:
@@ -151,6 +158,9 @@ func TestTelegramMembershipChatNotFoundAbortsWithoutDisabling(t *testing.T) {
 	app := setupTelegramMembershipTest(t)
 	users := createMembershipUsers(t, app, "chatnf", 43000, 2)
 	tg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveTelegramMembershipPreflightFixture(w, r) {
+			return
+		}
 		_, _ = w.Write([]byte(`{"ok":false,"error_code":400,"description":"Bad Request: chat not found"}`))
 	}))
 	defer tg.Close()
@@ -176,6 +186,9 @@ func TestTelegramMembershipBreakerTripsOnMassLeave(t *testing.T) {
 	app := setupTelegramMembershipTest(t)
 	users := createMembershipUsers(t, app, "massleave", 44000, 10)
 	tg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveTelegramMembershipPreflightFixture(w, r) {
+			return
+		}
 		_, _ = w.Write([]byte(`{"ok":true,"result":{"status":"left","user":{"id":1,"is_bot":false}}}`))
 	}))
 	defer tg.Close()
@@ -202,6 +215,9 @@ func TestTelegramMembershipDryRunDoesNotDisable(t *testing.T) {
 	users := createMembershipUsers(t, app, "dryrun", 45000, 10)
 	leaver := users[0].TelegramID
 	tg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveTelegramMembershipPreflightFixture(w, r) {
+			return
+		}
 		var body struct {
 			UserID int64 `json:"user_id"`
 		}
@@ -259,6 +275,9 @@ func TestTelegramRejoinSkipsManuallyDisabledUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	tg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveTelegramMembershipPreflightFixture(w, r) {
+			return
+		}
 		_, _ = w.Write([]byte(`{"ok":true,"result":{"status":"member","user":{"id":46001,"is_bot":false}}}`))
 	}))
 	defer tg.Close()
@@ -356,6 +375,9 @@ func TestTelegramLeaveThenRejoinRestoresEmby(t *testing.T) {
 	var left atomic.Bool
 	left.Store(true)
 	tg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveTelegramMembershipPreflightFixture(w, r) {
+			return
+		}
 		var body struct {
 			UserID int64 `json:"user_id"`
 		}
@@ -386,4 +408,24 @@ func TestTelegramLeaveThenRejoinRestoresEmby(t *testing.T) {
 	if cur, _ := app.store().User(banned.UID); !cur.Active || !emby.isDisabled("emby-banned") {
 		t.Fatalf("admin Emby ban must survive rejoin: %#v remote=%v", cur, emby.isDisabled("emby-banned"))
 	}
+}
+
+// Shared Telegram fixtures answer the new self-rights preflight separately from
+// assertions on per-user checks, concurrency and cancellation.
+func serveTelegramMembershipPreflightFixture(w http.ResponseWriter, r *http.Request) bool {
+	if strings.HasSuffix(r.URL.Path, "/getMe") {
+		w.Write([]byte(`{"ok":true,"result":{"id":987654321,"is_bot":true,"username":"fixture_bot"}}`))
+		return true
+	}
+	if strings.HasSuffix(r.URL.Path, "/getChatMember") {
+		data, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(strings.NewReader(string(data)))
+		var b map[string]any
+		_ = json.Unmarshal(data, &b)
+		if numeric(b["user_id"]) == 987654321 {
+			w.Write([]byte(`{"ok":true,"result":{"status":"administrator","can_restrict_members":true,"can_post_messages":true,"user":{"id":987654321,"is_bot":true}}}`))
+			return true
+		}
+	}
+	return false
 }

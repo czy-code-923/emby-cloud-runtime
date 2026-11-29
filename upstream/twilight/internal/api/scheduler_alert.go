@@ -53,7 +53,7 @@ func (a *App) schedulerRetryAt(jobID string, spec map[string]any, now time.Time,
 		return 0
 	}
 	last := snapshot.LatestAuto
-	if last.Status != "failed" || last.Trigger == schedulerRetryTrigger {
+	if (last.Status != "failed" && last.Status != "interrupted") || last.Trigger == schedulerRetryTrigger {
 		return 0
 	}
 	// 只重试「今天这一轮」的失败，昨天遗留的失败不在今天补。

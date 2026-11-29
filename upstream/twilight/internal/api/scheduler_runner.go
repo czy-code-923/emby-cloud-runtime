@@ -64,6 +64,8 @@ func (a *App) runSchedulerJob(r *http.Request, jobID string) (map[string]any, []
 	}
 	now := time.Now().Unix()
 	switch jobID {
+	case "telegram_chat_health":
+		return a.runTelegramChatHealth(r.Context())
 	case "publish_play_rank":
 		return a.runRankPublish(r.Context())
 	case "retention_watch":
@@ -133,6 +135,14 @@ func (a *App) runSchedulerJob(r *http.Request, jobID string) (map[string]any, []
 				continue
 			}
 			if a.store().HasServiceAccess(effectiveMember(u), now) {
+				continue
+			}
+			// Expiration of one or all independent media grants must not delete
+			// the Telegram identity or prevent it from buying/using a renewal.
+			if u.MainMembershipMissing || len(a.store().ServiceGrants(u.UID)) > 0 {
+				if u.Active && u.EmbyID != "" && !a.embyShouldEnableUser(effectiveMember(u)) {
+					disableEmbyWithRetry(u)
+				}
 				continue
 			}
 			if u.Active && u.ExpiredAt > 0 && u.ExpiredAt < now {

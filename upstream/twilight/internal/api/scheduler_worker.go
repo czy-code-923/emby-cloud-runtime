@@ -96,6 +96,8 @@ func (a *App) schedulerExecutionApp() *App {
 
 func (a *App) executeClaimedSchedulerRun(ctx context.Context, process *schedulerProcessRun, st *store.Store, run store.SchedulerRun, finish func()) {
 	defer finish()
+	ctx, cancel := context.WithTimeout(ctx, schedulerExecutionTimeout(run.JobID))
+	defer cancel()
 	execution := a.schedulerExecutionApp()
 	data, _ := json.Marshal(execution.cfg())
 	digest := sha256.Sum256(data)

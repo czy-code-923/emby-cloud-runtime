@@ -12,6 +12,7 @@ import (
 )
 
 var schedulerJobs = []map[string]any{
+	{"id": "telegram_chat_health", "name": "群组与频道配置巡检", "description": "每小时只读核验绑定目标、机器人管理员权限及频道发布权限；不发送消息、不停用或踢出用户。", "manual_only": false, "enabled": true},
 	{"id": "publish_play_rank", "name": "发布播放排行榜", "description": "向已配置的群或频道定时发布脱敏作品榜；须开启专用开关并选择目标。", "manual_only": false, "enabled": true},
 	{"id": "retention_watch", "name": "保号与可信观影采集", "description": "每30秒读取 Emby 真实会话，排除暂停、跳转与长采样间隙；原子结算活动窗口并重试同步。", "manual_only": false, "enabled": true},
 	{"id": "sync_bangumi_watching", "name": "同步 Bangumi 观看记录", "description": "每 15 分钟同步已开启同步用户的完成记录；歧义记录由用户确认。", "manual_only": false, "enabled": true},
@@ -24,7 +25,7 @@ var schedulerJobs = []map[string]any{
 	{"id": "emby_state_reconcile", "name": "Emby 状态对账", "description": "按 Web 账号状态收敛 Emby 启停：停用应停用却仍启用的账号，重新启用本系统自动停用、Web 已恢复的账号；不做名称认领，不启用管理员单独封禁的 Emby。", "manual_only": false, "enabled": true, "runtime_params": []string{"dry_run", "max_changes"}},
 	{"id": "cleanup_no_emby", "name": "清理无 Emby 账号", "description": "删除注册后长期未绑定 Emby 且无开通资格的 Web 账号。", "manual_only": false, "enabled": true},
 	{"id": "cleanup_pending_emby_entitlements", "name": "清理未使用的 Emby 开通资格", "description": "收回发放超过指定天数仍未创建 Emby 的开通资格，保留 Web 账号。", "manual_only": false, "enabled": true, "runtime_params": []string{"enabled", "days", "dry_run"}},
-	{"id": "enforce_group_membership", "name": "Telegram 群成员校验", "description": "校验用户是否仍在要求的群组内，按配置处理退群（禁用/封禁/自动解禁）。群组层级错误或拟停用人数超过熔断阈值时整轮中止；支持仅预览。", "manual_only": false, "enabled": true, "runtime_params": []string{"dry_run", "auto_enable_rejoined", "breaker_percent", "breaker_max"}},
+	{"id": "enforce_group_membership", "name": "Telegram 群组与频道成员校验", "description": "校验用户是否仍在要求的群组与强制绑定频道内，按配置处理退群（禁用/封禁/自动解禁）。群组层级错误或拟停用人数超过熔断阈值时整轮中止；支持仅预览。", "manual_only": false, "enabled": true, "runtime_params": []string{"dry_run", "auto_enable_rejoined", "breaker_percent", "breaker_max"}},
 	{"id": "check_telegram_bindings", "name": "Telegram 绑定检查", "description": "扫描重复或异常的 Telegram 绑定关系。", "manual_only": false, "enabled": true},
 	{"id": "system_auto_update", "name": "系统自动更新", "description": "从 Git 拉取更新并选择性重启服务。", "manual_only": false, "enabled": false},
 	{"id": "auto_backup_database", "name": "定期数据库备份", "description": "每天备份一次数据库，只保留最近 N 份自动备份（手动备份不受影响）。需在配置中开启或保存运行参数启用。", "manual_only": false, "enabled": true, "runtime_params": []string{"enabled", "keep"}},
@@ -200,7 +201,7 @@ func (a *App) handleSchedulerSchedule(w http.ResponseWriter, r *http.Request, pa
 		spec["minute"] = clamp(intValue(payload, "minute", 0), 0, 59)
 	} else {
 		spec["type"] = "interval"
-		spec["seconds"] = clamp(intValue(payload, "seconds", 3600), 60, 604800)
+		spec["seconds"] = clamp(intValue(payload, "seconds", 3600), 30, 604800)
 	}
 	runtimeParams := a.schedulerRuntimeParamsFromPayload(jobID, payload)
 	schedule, err := a.store().SetSchedulerScheduleRevision(jobID, spec, runtimeParams, true, expected)

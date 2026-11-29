@@ -48,8 +48,11 @@ type telegramChatMemberUpdate struct {
 }
 
 type telegramChatMember struct {
-	User   telegramUser `json:"user"`
-	Status string       `json:"status"`
+	IsMember           *bool        `json:"is_member,omitempty"`
+	CanPostMessages    bool         `json:"can_post_messages,omitempty"`
+	CanRestrictMembers bool         `json:"can_restrict_members,omitempty"`
+	User               telegramUser `json:"user"`
+	Status             string       `json:"status"`
 }
 
 type telegramUser struct {

@@ -64,7 +64,7 @@ func telegramMembershipBreakerTripped(toDisable, scanned, percent, max int) bool
 
 func (a *App) enforceTelegramMembershipWithOptions(ctx context.Context, opts telegramMembershipOptions) (map[string]any, []string, error) {
 	autoEnableRejoined := opts.AutoEnableRejoined
-	chats := telegramChatIDs(a.cfg().TelegramGroupIDs)
+	chats := a.telegramEnforcementChats()
 	result := map[string]any{
 		"enabled": false, "telegram_available": a.telegramAvailable(), "groups": chats,
 		"scanned": 0, "disabled": 0, "emby_disabled": 0, "banned": 0, "rejoined_enabled": 0,
@@ -95,7 +95,7 @@ func (a *App) enforceTelegramMembershipWithOptions(ctx context.Context, opts tel
 			result["terminated"] = true
 			return result, append(logs, "job terminated"), err
 		}
-		if u.TelegramID == 0 || a.userIsProtected(u) {
+		if u.TelegramID == 0 || a.userIsProtected(effectiveMember(u)) {
 			result["skipped"] = int(numeric(result["skipped"])) + 1
 			continue
 		}
@@ -116,6 +116,13 @@ func (a *App) enforceTelegramMembershipWithOptions(ctx context.Context, opts tel
 	concurrency := a.telegramMembershipCheckConcurrency(len(uniqueTelegramIDs))
 	result["unique_telegram_ids"] = len(uniqueTelegramIDs)
 	result["concurrency"] = concurrency
+	if len(uniqueTelegramIDs) > 0 {
+		if err := a.telegramMembershipPreflight(ctx, chats); err != nil {
+			result["aborted"] = true
+			result["abort_reason"] = "bot_permissions"
+			return result, []string{"机器人访问或管理员权限预检失败，未调整任何用户"}, err
+		}
+	}
 	checks, rosterUpdates, err := a.checkTelegramMemberships(ctx, uniqueTelegramIDs, chats, concurrency)
 	if err != nil {
 		result["terminated"] = true
@@ -172,7 +179,11 @@ func (a *App) enforceTelegramMembershipWithOptions(ctx context.Context, opts tel
 			toDisable = append(toDisable, membershipDisablePlan{user: u, missing: missing})
 			continue
 		}
-		if !u.Active && len(missing) == 0 && (u.ExpiredAt <= 0 || u.ExpiredAt > now) {
+		entitled := !u.MainMembershipMissing && (u.ExpiredAt <= 0 || u.ExpiredAt > now || u.RetentionAccessUntil > now)
+		probe := u
+		probe.Active = true
+		entitled = entitled || a.store().HasServiceAccess(effectiveMember(probe), now)
+		if !u.Active && len(missing) == 0 && entitled {
 			// 只有「因退群被巡检停用」的账号才进入回群流程；管理员手动停权或其他原因
 			// 停用的账号即使人在群里也不处理，避免被自动放出来。
 			if u.DisabledReason != store.DisabledReasonTelegramMembership {
@@ -241,7 +252,7 @@ func (a *App) enforceTelegramMembershipWithOptions(ctx context.Context, opts tel
 			disabledUsers = append(disabledUsers, map[string]any{"uid": updated.UID, "username": updated.Username, "telegram_id": updated.TelegramID, "missing": missing, "emby_disabled": embyDisabledNow})
 		}
 		if a.cfg().TelegramBanOnLeave {
-			for _, chatID := range chats {
+			for _, chatID := range telegramChatIDs(a.cfg().TelegramGroupIDs) {
 				if err := a.telegramBanChatMember(ctx, chatID, updated.TelegramID); err == nil {
 					result["banned"] = int(numeric(result["banned"])) + 1
 					bannedUsers = append(bannedUsers, map[string]any{"uid": updated.UID, "username": updated.Username, "telegram_id": updated.TelegramID, "chat_id": chatID})
@@ -459,7 +470,14 @@ func (a *App) telegramMembershipMissingForScheduler(ctx context.Context, telegra
 			return missing, updates, err
 		}
 		status := strings.ToLower(member.Status)
-		if status == "left" || status == "kicked" {
+		present, known := telegramMemberPresence(member)
+		if !known {
+			return missing, updates, fmt.Errorf("Telegram 成员状态暂时无法确认")
+		}
+		if !present {
+			if status == "restricted" {
+				status = "left"
+			}
 			missing = append(missing, chatID)
 			updates = append(updates, store.TelegramRosterUpdate{ChatID: chatID, TelegramID: telegramID, Status: status})
 			continue

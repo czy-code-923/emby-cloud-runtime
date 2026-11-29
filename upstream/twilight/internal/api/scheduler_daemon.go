@@ -75,14 +75,14 @@ func (a *App) runSchedulerLoop(ctx context.Context) (err error) {
 		}
 		a.reloadConfigIfChanged()
 		now := time.Now().In(a.schedulerLocation())
-		interval := clamp(a.cfg().SchedulerTickIntervalSeconds, 10, 300)
+		interval := a.schedulerPollSeconds()
 		if interval != lastInterval {
 			nextDue = time.Time{}
 			lastInterval = interval
 		}
 		if !now.Before(nextDue) {
 			a.runDueSchedulerJobs(ctx)
-			nextDue = now.Add(time.Duration(clamp(a.cfg().SchedulerTickIntervalSeconds, 10, 300)) * time.Second)
+			nextDue = now.Add(time.Duration(interval) * time.Second)
 		}
 		a.claimSchedulerJobs(ctx)
 		select {
@@ -204,7 +204,7 @@ func schedulerJobDueFromSnapshot(spec map[string]any, now time.Time, snapshot st
 		due := time.Date(now.Year(), now.Month(), now.Day(), hour, minute, 0, 0, now.Location())
 		return !now.Before(due) && last < due.Unix()
 	case "interval":
-		seconds := clamp(int(numeric(spec["seconds"])), 60, 604800)
+		seconds := clamp(int(numeric(spec["seconds"])), 30, 604800)
 		return last == 0 || now.Unix()-last >= int64(seconds)
 	default:
 		return false
@@ -261,6 +261,9 @@ func schedulerFinishedRun(jobID, runType, trigger string, started int64, summary
 		errText = message
 	}
 	finished := time.Now().Unix()
+	if finished < started {
+		finished = started
+	}
 	return store.SchedulerRun{
 		JobID:      jobID,
 		Type:       runType,
@@ -409,7 +412,7 @@ func (a *App) schedulerTriggerSpec(jobID string) map[string]any {
 }
 
 func schedulerTriggerDisabled(spec map[string]any) bool {
-	return strings.EqualFold(asString(spec["type"]), "manual")
+	return strings.EqualFold(asString(spec["type"]), "manual") || strings.EqualFold(asString(spec["type"]), "disabled")
 }
 
 func (a *App) schedulerNextRunAt(jobID string, spec map[string]any, now time.Time) int64 {
@@ -462,7 +465,7 @@ func schedulerNextRunAtFromSnapshot(spec map[string]any, now time.Time, snapshot
 		}
 		return due.Unix()
 	case "interval":
-		seconds := clamp(int(numeric(spec["seconds"])), 60, 604800)
+		seconds := clamp(int(numeric(spec["seconds"])), 30, 604800)
 		if last == 0 || last+int64(seconds) < now.Unix() {
 			return now.Unix()
 		}
@@ -479,6 +482,8 @@ func (a *App) schedulerDefaultTriggerSpec(jobID string) map[string]any {
 			return map[string]any{"type": "disabled"}
 		}
 		return dailySpec(a.cfg().PlayRankPublishTime, 20, 0)
+	case "telegram_chat_health":
+		return map[string]any{"type": "interval", "seconds": 3600}
 	case "retention_watch":
 		return map[string]any{"type": "interval", "seconds": 30}
 	case "check_expired":
