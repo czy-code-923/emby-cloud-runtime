@@ -903,4 +903,15 @@ V2 用户端媒体资源（WebUI 媒体页使用）：
 | POST | `/api/v2/admin/network/delete` | Admin | 密码复核、intent `network-certificate`，以 profile、expected_revision、confirm_domains 撤下所选入口并清理其不再被引用的证书；保留 DNS 凭据与线路。 |
 | 多方法 | `/api/v2/internal/emby-proxy` | 内部入口 | 仅接受固定网关密钥及绑定用户 token、Host、原 URI、原方法的 30 秒签名许可，实行线路范围与账号权限的交集；不使用控制器 API key 读取用户媒体。 |
 
+## 见微多身份权益
+
+| 方法 | 路径 | 权限 | 行为 |
+| --- | --- | --- | --- |
+| GET / PUT | `/api/v2/admin/member-services` | Admin | 返回真实媒体库及身份目录，按 revision 保存预设和自定义身份、称号、多线路、库范围与商品开关；允许跨身份复用库。PUT 要求 intent `member-services`。 |
+| POST | `/api/v2/admin/member-services/codes` | Admin | 为 `service_id` 生成专属单次码；`type:1/2` 为注册／续期。`service_id:whitelist` 生成白名单注册／续期码，`days:-1` 为永久，其余1至3650天；不能生成管理员身份码。 |
+| GET / PUT | `/api/v2/admin/users/{uid}/identities` | Admin | 查询称号、独立期限及 GrantRevision；PUT 用 `service_id,days,revision` 单独追加或延长身份，`days:0` 结束此身份。intent `member-identities`，不改其他身份。 |
+| GET | `/api/v2/miniapp/member-services` | Mini App 用户会话 | 返回此用户身份、开通状态、期限及其可见线路；一类用户包含全部已配置观影范围。 |
+
+`/api/v2/miniapp/account` 新增 `role_labels`、`identities` 和 `main_membership_missing`；保留旧 `role` 与 `role_label` 兼容字段。管理权限继续取实际角色，不能由显示称号取得。播放网关对一类用户开放所有库，二类用户执行身份和线路范围交集；所有类型仍须有效账号、用户鉴权和安全检查。
+
 验证器 App、一次性备用码、后台开关、密钥部署、API 契约与恢复操作见 [双重验证（2FA）](../features/two-factor.md)。密码与 Telegram 扫码登录均接入第二步；旧客户端收到 `two_factor_required` 时不能把它当成登录成功。
