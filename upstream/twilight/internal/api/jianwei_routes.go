@@ -122,18 +122,34 @@ func (a *App) handleAdminPlaybackRoutes(w http.ResponseWriter, r *http.Request, 
 }
 
 func (a *App) playbackRouteScope(host string) ([]string, bool) {
+	var selected []string
+	restricted := false
 	for _, r := range a.store().PlaybackRoutes().Items {
 		if r.Host == host && r.Restricted {
-			return r.LibraryIDs, true
+			selected, restricted = r.LibraryIDs, true
+			break
 		}
 	}
 	for _, s := range a.store().Services().Items {
 		for _, raw := range s.Lines {
 			u, e := url.Parse(raw)
 			if e == nil && normalizedPlaybackHost(u) == host {
+				if restricted {
+					allowed := map[string]bool{}
+					for _, id := range s.LibraryIDs {
+						allowed[id] = true
+					}
+					intersection := []string{}
+					for _, id := range selected {
+						if allowed[id] {
+							intersection = append(intersection, id)
+						}
+					}
+					return intersection, true
+				}
 				return s.LibraryIDs, true
 			}
 		}
 	}
-	return nil, false
+	return selected, restricted
 }

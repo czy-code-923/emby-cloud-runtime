@@ -184,4 +184,13 @@ func TestJianweiPlaybackRouteAdminDiscoversLibrariesAndDraftEntries(t *testing.T
 	if w := request(store.RoleAdmin, "PUT", body); w.Code != 409 {
 		t.Fatal("stale save accepted", w.Code)
 	}
+	// Explicit route selection can narrow a service, never escape its own root.
+	items := a.store().PlaybackRoutes().Items
+	items = append(items, store.PlaybackRoute{Host: "music.test", Restricted: true, LibraryIDs: []string{"movies"}})
+	if e := a.store().SavePlaybackRoutes(items, 1); e != nil {
+		t.Fatal(e)
+	}
+	if ids, restricted := a.playbackRouteScope("music.test"); !restricted || len(ids) != 0 {
+		t.Fatal("service route selection expanded service library permissions", ids)
+	}
 }
