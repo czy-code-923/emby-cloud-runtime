@@ -222,3 +222,19 @@ func TestJianweiSchedulerRemindersFollowEachIdentityAndWhitelist(t *testing.T) {
 		t.Fatal("admin expiry reminder")
 	}
 }
+
+func TestJianweiSchedulerFiniteWhitelistExpiryDoesNotRemainProtected(t *testing.T) {
+	a := newTestApp(t)
+	now := time.Now().Unix()
+	u, e := a.store().CreateUser(store.User{Username: "finite-white-expired", Role: store.RoleWhitelist, Active: true, ExpiredAt: now - 3600, WhitelistUntil: now - 3600})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, _, e = a.runSchedulerJob(httptest.NewRequest("POST", "/scheduler", nil), "check_expired"); e != nil {
+		t.Fatal(e)
+	}
+	after, _ := a.store().User(u.UID)
+	if after.Active {
+		t.Fatal("expired finite whitelist bypassed daily expiry checks")
+	}
+}

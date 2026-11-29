@@ -47,7 +47,7 @@ func telegramMemberPresence(m telegramChatMember) (bool, bool) {
 // getChatMember results for chat administrators. Failure never disables a user.
 func (a *App) telegramMembershipPreflight(ctx context.Context, chats []string) error {
 	me, err := a.telegramGetMe(ctx)
-	if err != nil {
+	if err != nil || me.ID <= 0 {
 		return fmt.Errorf("Telegram 机器人身份暂时无法验证")
 	}
 	for _, chat := range chats {
@@ -79,10 +79,11 @@ func (a *App) runTelegramChatHealth(ctx context.Context) (map[string]any, []stri
 		return result, nil, nil
 	}
 	if len(groups)+len(channels) > 64 {
+		result["success"] = false
 		return result, nil, fmt.Errorf("群组与频道检查上限为64个，请检查配置")
 	}
 	me, err := a.telegramGetMe(ctx)
-	if err != nil {
+	if err != nil || me.ID <= 0 {
 		result["success"] = false
 		return result, nil, fmt.Errorf("Telegram 机器人身份验证失败，请检查 Token 或网络")
 	}

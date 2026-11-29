@@ -128,7 +128,7 @@ func (a *App) runSchedulerJob(r *http.Request, jobID string) (map[string]any, []
 			// 不上自己的 panel，且只有数据库直改才能解锁。这里统一走保护用
 			// 户口径（角色 + 配置管理员），并 emit `skipped_protected` 计数让
 			// admin 在调度报告里看到守护命中（区别于"无人需要禁用"的 0 值）。
-			if a.userIsProtected(u) {
+			if a.userIsProtected(effectiveMember(u)) {
 				if u.Active && u.ExpiredAt > 0 && u.ExpiredAt < now {
 					skippedProtected++
 				}
