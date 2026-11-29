@@ -3972,7 +3972,7 @@
     "discard": "撤回草稿",
     "rollback": "回滚该配置版本",
     "pointsShop": "积分商店",
-    "pointsHelp": "用可用积分兑换本人专属单次续期码；冻结积分不可消费。月卡、季卡、年卡均为单次兑换。",
+    "pointsHelp": "Exchange available points for your selected identity. Confirm to debit; redeem the code to activate. Frozen points cannot be spent.",
     "pointsConfirm": "确认扣除上述积分并发码；卡码核销后生效，不会开启自动订购。",
     "delivery": "专属卡码",
     "redeemNow": "立即使用此码",
@@ -4282,6 +4282,7 @@
     "pointsPrice": "Points price",
     "catalogHelp": "Cash and points listings are independent; identity, purpose, duration and stock are shared. Cash orders require approval; point orders debit and issue a code automatically.",
     "accountOverview": "MY MEDIA ACCOUNT",
-    "redeemBoundary": "The code belongs to your selected identity. Renewal preserves remaining time and leaves other identities unchanged."
+    "redeemBoundary": "The code belongs to your selected identity. Renewal preserves remaining time and leaves other identities unchanged.",
+    "cashListed": "List in cash shop"
   }
 }

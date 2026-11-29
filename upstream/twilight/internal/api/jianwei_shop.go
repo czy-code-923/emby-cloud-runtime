@@ -78,6 +78,19 @@ func (a *App) handleShopCatalog(w http.ResponseWriter, r *http.Request, _ Params
 	w.Header().Set("Cache-Control", "no-store")
 	cfg := a.store().ShopConfiguration()
 	products := []store.ShopProduct{}
+	identityTitles := map[string]string{}
+	for _, v := range cfg.Products {
+		title := "普通用户"
+		if v.Kind == 3 {
+			title = "白名单用户"
+		}
+		for _, svc := range a.store().Services().Items {
+			if svc.ID == v.ServiceID {
+				title = store.ServiceTitle(svc)
+			}
+		}
+		identityTitles[v.ID] = title
+	}
 	if cfg.Enabled {
 		for _, p := range cfg.Products {
 			if p.Enabled {
@@ -100,7 +113,7 @@ func (a *App) handleShopCatalog(w http.ResponseWriter, r *http.Request, _ Params
 	if _, version, found := strings.Cut(a.publicServerIconURL(), "?"); found {
 		icon += "?" + version
 	}
-	ok(w, "OK", map[string]any{"enabled": cfg.Enabled, "revision": cfg.Revision, "products": products, "brand": a.cfg().AppName, "icon": icon, "currency": "CNY", "channels": cfg.Channels, "default_channel": cfg.DefaultChannel, "donation_qr": cfg.DonationQR})
+	ok(w, "OK", map[string]any{"enabled": cfg.Enabled, "revision": cfg.Revision, "products": products, "identity_titles": identityTitles, "brand": a.cfg().AppName, "icon": icon, "currency": "CNY", "channels": cfg.Channels, "default_channel": cfg.DefaultChannel, "donation_qr": cfg.DonationQR})
 }
 func (a *App) handleShopLogin(w http.ResponseWriter, r *http.Request, _ Params) {
 	if !a.shopIntent(w, r) {

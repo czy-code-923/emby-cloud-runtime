@@ -112,6 +112,7 @@ func (a *App) handleFinanceAction(w http.ResponseWriter, r *http.Request, _ Para
 func (a *App) memberPointsItems(u store.User) []map[string]any {
 	p := a.store().RetentionPolicy()
 	items := []map[string]any{}
+	services := a.store().Services().Items
 	base := u.EmbyID != "" && !u.MainMembershipMissing && u.Active && u.ExpiredAt >= 0 && u.Role != store.RoleAdmin
 	for _, sku := range []string{"month", "quarter", "year"} {
 		points, days := p.MonthPoints, 30
@@ -123,7 +124,7 @@ func (a *App) memberPointsItems(u store.User) []map[string]any {
 		}
 		items = append(items, map[string]any{"id": sku, "name": map[string]string{"month": "影视月卡", "quarter": "影视季卡", "year": "影视年卡"}[sku], "points": points, "days": days, "can_purchase": base && p.Enabled})
 	}
-	for _, v := range a.store().Services().Items {
+	for _, v := range services {
 		if !v.Enabled || !v.PointsEnabled {
 			continue
 		}
@@ -135,7 +136,16 @@ func (a *App) memberPointsItems(u store.User) []map[string]any {
 			continue
 		}
 		_, _, e := a.store().CatalogPointsProduct(u, "catalog-"+v.ID, time.Now().Unix())
-		items = append(items, map[string]any{"id": "catalog-" + v.ID, "name": v.Name, "points": v.PointsPrice, "days": v.Days, "service_id": v.ServiceID, "kind": v.Kind, "whitelist_action": v.WhitelistAction, "can_purchase": e == nil})
+		title := "普通用户"
+		if v.Kind == 3 {
+			title = "白名单用户"
+		}
+		for _, identity := range services {
+			if identity.ID == v.ServiceID {
+				title = store.ServiceTitle(identity)
+			}
+		}
+		items = append(items, map[string]any{"id": "catalog-" + v.ID, "name": v.Name, "identity_title": title, "points": v.PointsPrice, "days": v.Days, "service_id": v.ServiceID, "kind": v.Kind, "whitelist_action": v.WhitelistAction, "can_purchase": e == nil})
 	}
 	return items
 }
