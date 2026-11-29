@@ -225,10 +225,7 @@ func (a *App) telegramPoints(ctx context.Context, c telegramCommandCtx) {
 			period = "永久"
 		}
 		text = fmt.Sprintf("见微 · 积分兑换\n\n· 🎟 商品 | %s\n· 🗓 有效期 | %s\n· 🍒 所需积分 | %d\n· 💰 当前可用 | %d\n\n卡码绑定本人及对应身份，不会改动其他权益。", label, period, cost, w.Available)
-		if w.Available < cost {
-			a.memberSendButtons(ctx, c.ChatID, fmt.Sprintf("可用积分%d，本卡需要%d积分，还差%d积分；没有扣分。", w.Available, cost, cost-w.Available), [][]map[string]any{{memberButton("每日签到", "/signin"), memberButton("返回积分商店", "/points")}})
-			return
-		}
+
 		if !can {
 			text += "\n\n· ℹ️ " + pointsUnavailableText(reason)
 		} else if w.Available < cost {
