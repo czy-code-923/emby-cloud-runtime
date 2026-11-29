@@ -97,7 +97,7 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 	}
 	paidWhitelist := source == "regcode" && codeType == 3 && (paidReg.Source == "commerce" || paidReg.WhitelistAction != "")
 	mainActivation := source == "regcode" && codeType == 1 && p.User.EmbyID != "" && p.User.MainMembershipMissing
-	grantsEmby := codeGrantsEmbyRegistration(source, codeType) && !(codeType == 3 && p.User.EmbyID != "") && !mainActivation
+	grantsEmby := codeGrantsEmbyRegistration(source, codeType) && !(paidWhitelist && p.User.EmbyID != "") && !mainActivation
 	if codeType == 2 && p.User.MainMembershipMissing {
 		fail(w, 409, "尚未开通普通影视身份，请使用普通影视注册码")
 		return

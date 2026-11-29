@@ -5482,7 +5482,9 @@ func (s *Store) consumableRegCodeLocked(code string, uid, telegramID, now int64)
 	if !ValidWhitelistAction(r) {
 		return RegCode{}, ErrInvalid
 	}
-	if r.TargetUID != 0 && r.TargetUID != uid || r.TargetTelegramID != 0 && r.TargetTelegramID != telegramID {
+	// A new registration has no UID yet; its caller validates the confirmed
+	// binding with regCodeMatchesUser before allocating and consuming the code.
+	if uid != 0 && (r.TargetUID != 0 && r.TargetUID != uid || r.TargetTelegramID != 0 && r.TargetTelegramID != telegramID) {
 		return RegCode{}, ErrConflict
 	}
 	if r.WhitelistAction != "" {
