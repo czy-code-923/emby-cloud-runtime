@@ -39,7 +39,7 @@ func TestJianweiCatalogBotCompactCallbackAndSamePanelPurchase(t *testing.T) {
 	defer server.Close()
 	a.cfg().TelegramAPIURL = server.URL
 	ctx := context.WithValue(context.Background(), memberPanelContextKey{}, memberPanelTarget{ChatID: u.TelegramID, MessageID: 88})
-	c := telegramCommandCtx{FromID: u.TelegramID, ChatID: u.TelegramID, Args: []string{pointsButtonRef("catalog-" + p.ID)}}
+	c := telegramCommandCtx{FromID: u.TelegramID, ChatID: u.TelegramID, Args: []string{pointsButtonRef("catalog-"+p.ID, a.store().ShopConfiguration().Revision)}}
 	a.telegramPoints(ctx, c)
 	if len(requests) != 1 {
 		t.Fatal("missing product preview")

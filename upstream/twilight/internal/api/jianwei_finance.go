@@ -145,7 +145,7 @@ func (a *App) memberPointsItems(u store.User) []map[string]any {
 				title = store.ServiceTitle(identity)
 			}
 		}
-		items = append(items, map[string]any{"id": "catalog-" + v.ID, "name": v.Name, "identity_title": title, "points": v.PointsPrice, "days": v.Days, "service_id": v.ServiceID, "kind": v.Kind, "whitelist_action": v.WhitelistAction, "can_purchase": e == nil})
+		items = append(items, map[string]any{"id": "catalog-" + v.ID, "name": v.Name, "identity_title": title, "catalog_revision": a.store().ShopConfiguration().Revision, "points": v.PointsPrice, "days": v.Days, "service_id": v.ServiceID, "kind": v.Kind, "whitelist_action": v.WhitelistAction, "can_purchase": e == nil})
 	}
 	return items
 }
@@ -199,7 +199,7 @@ func (a *App) handlePointsPurchase(w http.ResponseWriter, r *http.Request, _ Par
 		fail(w, 503, "交付密钥不可用")
 		return
 	}
-	order, e := a.store().CreatePointsOrderWithCapacity(uid, id, stringValue(b, "sku"), stringValue(b, "request_id"), key, cipher, time.Now().Unix(), a.cfg().EmbyUserLimit, a.cfg().EmbyDirectRegisterEnabled, int(intValue(b, "expected_cost", -1)), int(intValue(b, "expected_days", -1)))
+	order, e := a.store().CreatePointsOrderWithCapacity(uid, id, stringValue(b, "sku"), stringValue(b, "request_id"), key, cipher, time.Now().Unix(), a.cfg().EmbyUserLimit, a.cfg().EmbyDirectRegisterEnabled, int(intValue(b, "expected_cost", -1)), int(intValue(b, "expected_days", -1)), int(intValue(b, "expected_revision", -1)))
 	if statusFromError(w, e) {
 		return
 	}

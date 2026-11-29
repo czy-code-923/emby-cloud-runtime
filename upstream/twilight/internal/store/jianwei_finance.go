@@ -533,7 +533,7 @@ func (s *Store) CreatePointsOrderWithCapacity(uid int64, id, sku, requestKey, co
 				return ErrEmbyCapacityReached
 			}
 		}
-		if len(expectedCost) < 1 || len(expectedCost) > 2 || expectedCost[0] != cost || ((isService || isCatalog) && (len(expectedCost) != 2 || expectedCost[1] != product.Days)) {
+		if len(expectedCost) < 1 || len(expectedCost) > 3 || expectedCost[0] != cost || ((isService || isCatalog) && (len(expectedCost) < 2 || expectedCost[1] != product.Days)) || (isCatalog && (len(expectedCost) != 3 || int64(expectedCost[2]) != s.state.Shop.Revision)) {
 			return ErrConflict
 		}
 		if (!isService && !isCatalog && !p.Enabled) || cost <= 0 {

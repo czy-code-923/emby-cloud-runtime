@@ -146,7 +146,10 @@ func (a *App) telegramMemberStatus(ctx context.Context, c telegramCommandCtx) {
 	}
 	a.memberSendButtons(ctx, c.ChatID, message, [][]map[string]any{{memberButton("刷新状态", "/service")}})
 }
-func pointsButtonRef(sku string) string {
+func pointsButtonRef(sku string, revision ...int64) string {
+	if len(revision) > 0 && strings.HasPrefix(sku, "catalog-") {
+		sku += fmt.Sprint(":", revision[0])
+	}
 	sum := sha256.Sum256([]byte(sku))
 	return fmt.Sprintf("p%x", sum[:5])
 }
@@ -157,12 +160,14 @@ func (a *App) telegramPoints(ctx context.Context, c telegramCommandCtx) {
 	}
 	w := a.store().Wallet(u.UID)
 	items := a.memberPointsItems(effectiveMember(u))
+	catalogRevision := a.store().ShopConfiguration().Revision
+	ref := func(sku string) string { return pointsButtonRef(sku, catalogRevision) }
 	rows := [][]map[string]any{}
 	text := fmt.Sprintf("见微 · 积分商店\n\n· 🍒 可用积分 | %d\n· 🧊 冻结积分 | %d\n\n选择本人需要的身份和卡种。\n确认扣分后发本人专属码，使用后权益生效。", w.Available, w.Frozen)
 	resolve := func(ref string) string {
 		for _, item := range items {
 			sku := asString(item["id"])
-			if sku == ref || pointsButtonRef(sku) == ref {
+			if sku == ref || pointsButtonRef(sku, catalogRevision) == ref {
 				return sku
 			}
 		}
@@ -181,7 +186,7 @@ func (a *App) telegramPoints(ctx context.Context, c telegramCommandCtx) {
 		if len(sku) == 4 {
 			expectedDays = financeUID(sku[3])
 		}
-		success, message, data := a.invokeMember(ctx, u, a.handlePointsPurchase, map[string]any{"sku": resolve(sku[0]), "request_id": requestID, "confirm": true, "expected_cost": financeUID(sku[2]), "expected_days": expectedDays})
+		success, message, data := a.invokeMember(ctx, u, a.handlePointsPurchase, map[string]any{"sku": resolve(sku[0]), "request_id": requestID, "confirm": true, "expected_cost": financeUID(sku[2]), "expected_days": expectedDays, "expected_revision": catalogRevision})
 		text = message
 		if success {
 			d, _ := data.(map[string]any)
@@ -224,7 +229,7 @@ func (a *App) telegramPoints(ctx context.Context, c telegramCommandCtx) {
 		}
 
 		text += "\n\n确认兑换？本次将扣除对应可用积分。"
-		rows = append(rows, []map[string]any{memberButton("确认扣分并发码", "/points confirm "+pointsButtonRef(sku)+":"+nonce+":"+fmt.Sprint(cost)+suffix), memberButton("取消", "/points")})
+		rows = append(rows, []map[string]any{memberButton("确认扣分并发码", "/points confirm "+ref(sku)+":"+nonce+":"+fmt.Sprint(cost)+suffix), memberButton("取消", "/points")})
 	} else {
 		available := []map[string]any{}
 		for _, item := range items {
@@ -239,7 +244,7 @@ func (a *App) telegramPoints(ctx context.Context, c telegramCommandCtx) {
 		pages := max(1, (len(available)+5)/6)
 		page = clamp(page, 1, pages)
 		for _, item := range available[(page-1)*6 : min(page*6, len(available))] {
-			rows = append(rows, []map[string]any{memberButton(fmt.Sprintf("%s · %v积分", item["name"], item["points"]), "/points "+pointsButtonRef(asString(item["id"])))})
+			rows = append(rows, []map[string]any{memberButton(fmt.Sprintf("%s · %v积分", item["name"], item["points"]), "/points "+ref(asString(item["id"])))})
 		}
 		nav := []map[string]any{}
 		if page > 1 {

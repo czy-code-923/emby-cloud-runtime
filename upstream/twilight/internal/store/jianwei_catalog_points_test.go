@@ -37,7 +37,17 @@ func TestJianweiCatalogIdentityPointsListingAndPurpose(t *testing.T) {
 		t.Fatal("renewal listed to a new identity")
 	}
 	key := strings.Repeat("A", 64)
-	o, e := s.CreatePointsOrderWithCapacity(u.UID, "catalog-open-order1", "catalog-music-open", "catalog-request-key1", key, "fixture-cipher", now, 10, false, 100, 30)
+	previewRevision := s.ShopConfiguration().Revision
+	changed := s.ShopConfiguration()
+	if e := s.SaveShopConfiguration(changed, changed.Revision); e != nil {
+		t.Fatal(e)
+	}
+	balanceBefore := s.Wallet(u.UID).Available
+	if _, e := s.CreatePointsOrderWithCapacity(u.UID, "catalog-stale-preview", "catalog-music-open", "catalog-stale-request", strings.Repeat("Z", 64), "cipher", now, 10, false, 100, 30, int(previewRevision)); e == nil || s.Wallet(u.UID).Available != balanceBefore {
+		t.Fatal("stale identity preview accepted or debited")
+	}
+
+	o, e := s.CreatePointsOrderWithCapacity(u.UID, "catalog-open-order1", "catalog-music-open", "catalog-request-key1", key, "fixture-cipher", now, 10, false, 100, 30, int(s.ShopConfiguration().Revision))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -59,7 +69,7 @@ func TestJianweiCatalogIdentityPointsListingAndPurpose(t *testing.T) {
 	if _, _, e = s.CatalogPointsProduct(u, "catalog-music-open", now); e == nil {
 		t.Fatal("initial card listed to an existing identity")
 	}
-	o, e = s.CreatePointsOrderWithCapacity(u.UID, "catalog-renew-order1", "catalog-music-renew", "catalog-request-key2", strings.Repeat("B", 64), "fixture-cipher", now, 10, false, 250, 90)
+	o, e = s.CreatePointsOrderWithCapacity(u.UID, "catalog-renew-order1", "catalog-music-renew", "catalog-request-key2", strings.Repeat("B", 64), "fixture-cipher", now, 10, false, 250, 90, int(s.ShopConfiguration().Revision))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -76,10 +86,10 @@ func TestJianweiCatalogIdentityPointsListingAndPurpose(t *testing.T) {
 		t.Fatal(e)
 	}
 	balance := s.Wallet(u.UID).Available
-	if _, e = s.CreatePointsOrderWithCapacity(u.UID, "catalog-renew-order2", "catalog-music-renew", "catalog-request-key3", strings.Repeat("C", 64), "fixture-cipher", now, 10, false, 250, 90); e == nil || s.Wallet(u.UID).Available != balance {
+	if _, e = s.CreatePointsOrderWithCapacity(u.UID, "catalog-renew-order2", "catalog-music-renew", "catalog-request-key3", strings.Repeat("C", 64), "fixture-cipher", now, 10, false, 250, 90, int(s.ShopConfiguration().Revision)); e == nil || s.Wallet(u.UID).Available != balance {
 		t.Fatal("unlisted points card was sold or debited")
 	}
-	o, e = s.CreatePointsOrderWithCapacity(u.UID, "catalog-white-order1", "catalog-white-permanent", "catalog-white-key11", strings.Repeat("D", 64), "fixture-cipher", now, 10, false, 999, -1)
+	o, e = s.CreatePointsOrderWithCapacity(u.UID, "catalog-white-order1", "catalog-white-permanent", "catalog-white-key11", strings.Repeat("D", 64), "fixture-cipher", now, 10, false, 999, -1, int(s.ShopConfiguration().Revision))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -119,7 +129,7 @@ func TestJianweiCatalogCashAndPointsShareInventory(t *testing.T) {
 				return e
 			}
 			points := func() error {
-				_, e := s.CreatePointsOrderWithCapacity(u.UID, "catalog-points-stock1", "catalog-registration", "catalog-point-request1", strings.Repeat("S", 64), "cipher", now, 10, false, 100, 30)
+				_, e := s.CreatePointsOrderWithCapacity(u.UID, "catalog-points-stock1", "catalog-registration", "catalog-point-request1", strings.Repeat("S", 64), "cipher", now, 10, false, 100, 30, int(s.ShopConfiguration().Revision))
 				return e
 			}
 			first, second := points, cash
