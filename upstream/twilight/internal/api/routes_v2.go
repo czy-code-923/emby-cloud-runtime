@@ -7,10 +7,10 @@ import "net/http"
 // clients and the NEXT_PUBLIC_USE_V1_COMPAT rollback; the WebUI must prefer
 // this collection as it grows.
 func (a *App) registerV2Routes() {
-	a.add(http.MethodGet,"/api/v2/admin/member-services",AuthAdmin,a.handleAdminServices)
-	a.add(http.MethodPut,"/api/v2/admin/member-services",AuthAdmin,a.handleAdminServices)
-	a.add(http.MethodPost,"/api/v2/admin/member-services/codes",AuthAdmin,a.handleServiceCards)
-	a.add(http.MethodGet,"/api/v2/miniapp/member-services",AuthPublic,a.miniMember(a.handleMemberServices))
+	a.add(http.MethodGet, "/api/v2/admin/member-services", AuthAdmin, a.handleAdminServices)
+	a.add(http.MethodPut, "/api/v2/admin/member-services", AuthAdmin, a.handleAdminServices)
+	a.add(http.MethodPost, "/api/v2/admin/member-services/codes", AuthAdmin, a.handleServiceCards)
+	a.add(http.MethodGet, "/api/v2/miniapp/member-services", AuthPublic, a.miniMember(a.handleMemberServices))
 	a.add(http.MethodPut, "/api/v2/admin/retention/members/:uid", AuthAdmin, a.handleAdminRetentionMode)
 	a.add(http.MethodPost, "/api/v2/internal/emby-login", AuthPublic, a.handleMediaClientLogin)
 	a.add(http.MethodPut, "/api/v2/admin/metadata", AuthAdmin, a.handleMetadataSave)
@@ -63,6 +63,11 @@ func (a *App) registerV2Routes() {
 	a.add(http.MethodPut, "/api/v2/admin/commerce", AuthAdmin, a.handleAdminShopConfig)
 	a.add(http.MethodPost, "/api/v2/admin/commerce/orders/:order_id/review", AuthAdmin, a.handleAdminShopReview)
 	a.add(http.MethodGet, "/api/v2/internal/emby-access", AuthPublic, a.handleMediaGatewayAccess)
+	for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch, http.MethodOptions} {
+		a.add(method, "/api/v2/internal/emby-proxy", AuthPublic, a.handleScopedMediaProxy)
+	}
+	a.add(http.MethodGet, "/api/v2/admin/playback-routes", AuthAdmin, a.handleAdminPlaybackRoutes)
+	a.add(http.MethodPut, "/api/v2/admin/playback-routes", AuthAdmin, a.handleAdminPlaybackRoutes)
 	a.add(http.MethodGet, "/api/v2/miniapp/device-registry", AuthPublic, a.miniMember(a.handleMemberDeviceRegistry))
 	a.add(http.MethodPost, "/api/v2/miniapp/device-release", AuthPublic, a.miniMember(a.handleMemberReleaseDevice))
 	a.add(http.MethodPost, "/api/v2/miniapp/password-email", AuthPublic, a.miniMember(a.handleMemberPasswordEmail))
@@ -77,6 +82,7 @@ func (a *App) registerV2Routes() {
 	a.add(http.MethodPost, "/api/v2/admin/network/issue", AuthAdmin, a.handleNetworkAction)
 	a.add(http.MethodPost, "/api/v2/admin/network/renew", AuthAdmin, a.handleNetworkAction)
 	a.add(http.MethodPost, "/api/v2/admin/network/publish", AuthAdmin, a.handleNetworkAction)
+	a.add(http.MethodPost, "/api/v2/admin/network/delete", AuthAdmin, a.handleNetworkAction)
 	a.add(http.MethodGet, "/api/v2/admin/telegram/identity", AuthAdmin, a.handleJianweiTelegramIdentity)
 	a.add(http.MethodPost, "/api/v2/miniapp/session", AuthPublic, a.handleMiniSession)
 	a.add(http.MethodGet, "/api/v2/miniapp/account", AuthPublic, a.handleMiniAccount)

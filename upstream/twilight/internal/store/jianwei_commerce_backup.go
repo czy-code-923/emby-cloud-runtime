@@ -8,6 +8,9 @@ import (
 // Paid-code delivery must survive an import with the original encryption key.
 // Reject an incompatible key before replacing any business data.
 func ValidateShopBackup(state State, configuredKey ...string) error {
+	if err := ValidatePlaybackRoutes(state.PlaybackRoutes); err != nil {
+		return fmt.Errorf("invalid playback routes backup: %w", err)
+	}
 	if err := validateServiceState(state.Services); err != nil {
 		return fmt.Errorf("invalid member service backup: %w", err)
 	}
@@ -27,7 +30,7 @@ func ValidateShopBackup(state State, configuredKey ...string) error {
 	receipts := map[string]bool{}
 	codes := map[string]bool{}
 	for id, o := range state.ShopOrders {
-		if id != o.ID || o.UID <= 0 || o.Revision < 1 || o.Product.Days < 1 || (o.Product.PriceCents < 1 && o.PointsCost <= 0) || (o.Product.Kind != 1 && o.Product.Kind != 2 && o.Product.Kind != 3) {
+		if id != o.ID || o.UID <= 0 || o.Revision < 1 || !ValidShopProductDays(o.Product) || (o.Product.PriceCents < 1 && o.PointsCost <= 0) || (o.Product.Kind != 1 && o.Product.Kind != 2 && o.Product.Kind != 3) {
 			return fmt.Errorf("invalid commerce order backup")
 		}
 		switch o.Status {

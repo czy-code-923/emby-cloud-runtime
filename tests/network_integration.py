@@ -19,13 +19,21 @@ spec.loader.exec_module(module)
 
 class Gateway(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path=='/api/v2/internal/emby-proxy':
+            assert self.headers.get('X-JW-Permit')=='fixture-signed-permit'
+            assert self.headers.get('X-JW-URI') in ['/System/Info/Public','/Items']
+            assert self.headers.get('X-JW-Host')=='play.example.test'
+            assert not self.headers.get('Origin')
+            self.send_response(200);self.end_headers();self.wfile.write(b'scoped-proxy-fixture');return
         if self.path=='/api/v2/internal/emby-access':
             uri=self.headers.get('X-JW-URI','')
             method=self.headers.get('X-JW-Method','')
             allowed=(uri=='/System/Info/Public' and method=='GET') or (uri=='/Users/AuthenticateByName' and method=='POST')
             allowed=allowed or (uri=='/Items' and self.headers.get('X-Emby-Token')=='test-member-token')
             allowed=allowed and self.headers.get('X-JW-Gateway')=='fixture-gateway-secret' and not self.headers.get('Origin')
-            self.send_response(204 if allowed else 403);self.end_headers();return
+            self.send_response(204 if allowed else 403)
+            if allowed:self.send_header('X-JW-Permit','fixture-signed-permit')
+            self.end_headers();return
         self.send_response(200)
         self.send_header('Set-Cookie', 'session=disposable-fixture; HttpOnly; Path=/')
         self.end_headers()

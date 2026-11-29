@@ -58,6 +58,8 @@ import type {
   InviteCodeItem,
   InviteConfig,
   NetworkStatus,
+  PlaybackRouteSettings,
+  PlaybackRouteRule,
   InviteForest,
   InviteForestEdge,
   InviteForestNode,
@@ -3297,13 +3299,20 @@ class ApiClient {
   async networkStatus(signal?: AbortSignal) {
     return this.request<NetworkStatus>("/admin/network/status",{signal,cache:"no-store"},{cacheRead:false,dedupe:false});
   }
-  async networkAction(operation: "configure"|"issue"|"renew"|"publish", payload: {password:string;profile:string;expected_revision:number;email?:string;cloudflare_token?:string;accept_terms?:boolean;staging?:boolean}) {
+  async playbackRoutes(signal?:AbortSignal) {
+    return this.request<PlaybackRouteSettings>("/admin/playback-routes",{signal,cache:"no-store"},{cacheRead:false,dedupe:false});
+  }
+  async savePlaybackRoutes(revision:number,items:PlaybackRouteRule[]) {
+    return this.request("/admin/playback-routes",{method:"PUT",headers:{"X-Twilight-Client":"webui","X-Twilight-Intent":"playback-routes"},body:JSON.stringify({revision,items})});
+  }
+  async networkAction(operation: "configure"|"issue"|"renew"|"publish"|"delete", payload: {password:string;profile:string;expected_revision:number;email?:string;cloudflare_token?:string;accept_terms?:boolean;staging?:boolean;confirm_domains?:string[]}) {
     const options={headers:{"X-Twilight-Client":"webui","X-Twilight-Intent":"network-certificate"},body:JSON.stringify(payload)};
     switch(operation){
       case "configure":return this.request<NetworkStatus>("/admin/network/configure",{...options,method:"POST"});
       case "issue":return this.request<NetworkStatus>("/admin/network/issue",{...options,method:"POST"});
       case "renew":return this.request<NetworkStatus>("/admin/network/renew",{...options,method:"POST"});
       case "publish":return this.request<NetworkStatus>("/admin/network/publish",{...options,method:"POST"});
+      case "delete":return this.request<NetworkStatus>("/admin/network/delete",{...options,method:"POST"});
     }
   }
   async publishMiniApp(password:string) {

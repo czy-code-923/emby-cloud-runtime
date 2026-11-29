@@ -4197,5 +4197,30 @@
     "occupied": "已使用及预留席位",
     "hint": "开通前查看余量，席位以实际核验为准。",
     "reservedHint": "已预留 {count} 个席位，含待开通资格及有效注册卡。"
+  },
+  "v13": {
+    "permanent": "永久",
+    "permanentWhitelist": "永久白名单",
+    "permanentReason": "一次兑换，长期享有白名单权益，无需保号。",
+    "routesTitle": "播放线路与媒体库",
+    "routesHelp": "自动读取 Emby 媒体库，每条线路独立选择。同一个媒体库可以被多条线路选用；音乐、有声书等分区的草稿线路也会列在这里。",
+    "detectLibraries": "刷新媒体库与线路",
+    "librariesUnavailable": "暂时无法读取 Emby 媒体库，已有配置保持不变，请稍后重试。",
+    "ordinary": "普通线路",
+    "whitelist": "白名单线路",
+    "partition": "分区线路",
+    "draft": "分区尚未启用",
+    "certificateEntry": "域名与证书入口",
+    "explicitLibraries": "仅开放勾选的媒体库",
+    "library": "媒体库",
+    "emptyScope": "未勾选任何媒体库，此线路将不提供媒体内容。",
+    "inheritScope": "沿用账号现有媒体库权限；分区线路仍限定在该分区的媒体库内。",
+    "noLines": "请先保存普通、白名单或分区播放地址。",
+    "routeBoundary": "线路范围与账号权益取交集：勾选不会授予账号额外权益。普通账号不能借用白名单或分区域名越权。新增或删除媒体库后，请刷新并重新核对勾选。",
+    "saveRoutes": "保存线路媒体库",
+    "routesSaved": "线路媒体库已保存",
+    "deleteCertificate": "删除证书并撤下入口",
+    "deleteCertificateHelp": "将撤下当前所选 HTTPS 入口，再删除其生产与测试证书。线路配置与 DNS 凭据保留，其他入口不受影响；如证书仍被其他入口引用则保留共享证书。可重新配置、申请并发布。",
+    "oldEntrance": "历史证书入口"
   }
 }

@@ -539,6 +539,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.respond(200,self.server.manager.network().configure(body))
             if self.command=='POST' and self.path in {'/network/issue','/network/renew','/network/publish'} and set(body)=={'profile','expected_revision'}:
                 return self.respond(202,self.server.manager.network().start(self.path.rsplit('/',1)[1],body['profile'],body['expected_revision']))
+            if self.command=='POST' and self.path=='/network/delete' and set(body)=={'profile','expected_revision','confirm_domains'}:
+                return self.respond(202,self.server.manager.network().start('delete',body['profile'],body['expected_revision'],body['confirm_domains']))
             if self.command=='POST' and self.path=='/check':
                 return self.respond(200,self.server.manager.check())
             if self.command=='POST' and self.path=='/credentials':

@@ -16,6 +16,13 @@ func (a *App) handleNetworkStatus(w http.ResponseWriter, r *http.Request, _ Para
 	}
 	data["desired_origin"] = a.cfg().PublicBaseURL
 	data["desired_origins"] = a.configuredIngressOrigins()
+	labels := map[string]string{"account": "Mini App", "shop": "发卡商店", "playback": "普通播放入口"}
+	for _, e := range a.playbackRouteEntries() {
+		if e.Profile != "" {
+			labels[e.Profile] = e.Name
+		}
+	}
+	data["entry_labels"] = labels
 	w.Header().Set("Cache-Control", "private, no-store")
 	ok(w, "OK", data)
 }
@@ -35,8 +42,19 @@ func (a *App) handleNetworkAction(w http.ResponseWriter, r *http.Request, _ Para
 	profile := stringValue(payload, "profile")
 	configuredOrigins := a.configuredIngressOrigins()
 	if _, valid := configuredOrigins[profile]; !valid {
-		fail(w, 400, "请选择 Mini App、商店或播放入口")
-		return
+		known := false
+		if operation == "delete" {
+			status, code, e := deploymentRequest(r.Context(), deploymentSocket, http.MethodGet, "/network/status", nil)
+			if e == nil && code == 200 {
+				if profiles, ok := status["profiles"].(map[string]any); ok {
+					_, known = profiles[profile]
+				}
+			}
+		}
+		if !known {
+			fail(w, 400, "请选择已配置的网站、商店或播放入口")
+			return
+		}
 	}
 	revision := intValue(payload, "expected_revision", -1)
 	if revision < 0 {
@@ -46,6 +64,22 @@ func (a *App) handleNetworkAction(w http.ResponseWriter, r *http.Request, _ Para
 	origin := configuredOrigins[profile]
 	var body map[string]any
 	switch operation {
+	case "delete":
+		values, valid := payload["confirm_domains"].([]any)
+		if !valid || len(values) == 0 || len(values) > 4 {
+			fail(w, 400, "请确认当前入口的证书域名")
+			return
+		}
+		domains := []string{}
+		for _, value := range values {
+			domain, ok := value.(string)
+			if !ok || domain == "" {
+				fail(w, 400, "证书域名无效")
+				return
+			}
+			domains = append(domains, domain)
+		}
+		body = map[string]any{"profile": profile, "expected_revision": revision, "confirm_domains": domains}
 	case "configure":
 		domain, err := url.Parse(origin)
 		if err != nil || domain.Scheme != "https" || domain.Hostname() == "" || (domain.Port() != "" && domain.Port() != "443") {
@@ -119,7 +153,9 @@ func (a *App) configuredIngressOrigins() map[string]string {
 		}
 	}
 	all := append(ordinary, append([]string{cfg.EmbyWhitelistURL}, lineURLs(cfg.EmbyWhitelistURLList)...)...)
-	for _,service:=range a.store().Services().Items{if service.Enabled{all=append(all,service.Lines...)}}
+	for _, service := range a.store().Services().Items {
+		all = append(all, service.Lines...)
+	}
 	for _, raw := range all {
 		u, e := url.Parse(raw)
 		if e != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Port() != "" && u.Port() != "443" {

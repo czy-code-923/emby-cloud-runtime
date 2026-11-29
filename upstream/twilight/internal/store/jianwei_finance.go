@@ -59,19 +59,21 @@ type ServiceIncident struct {
 	Actor     int64   `json:"actor"`
 }
 type EntitlementSource struct {
-	ServiceID     string `json:"service_id,omitempty"`
-	Offset        int64  `json:"offset"` // projection; original Before/After remain unchanged
-	Sequence      int64  `json:"sequence"`
-	ID            string `json:"id"`
-	UID           int64  `json:"uid"`
-	Kind          string `json:"kind"`
-	Before        int64  `json:"before"`
-	After         int64  `json:"after"`
-	RoleBefore    int    `json:"role_before"`
-	RoleAfter     int    `json:"role_after"`
-	At            int64  `json:"at"`
-	RevokedAt     int64  `json:"revoked_at"`
-	RefundSeconds int64  `json:"refund_seconds"`
+	WhitelistBefore int64  `json:"whitelist_before,omitempty"`
+	WhitelistAfter  int64  `json:"whitelist_after,omitempty"`
+	ServiceID       string `json:"service_id,omitempty"`
+	Offset          int64  `json:"offset"` // projection; original Before/After remain unchanged
+	Sequence        int64  `json:"sequence"`
+	ID              string `json:"id"`
+	UID             int64  `json:"uid"`
+	Kind            string `json:"kind"`
+	Before          int64  `json:"before"`
+	After           int64  `json:"after"`
+	RoleBefore      int    `json:"role_before"`
+	RoleAfter       int    `json:"role_after"`
+	At              int64  `json:"at"`
+	RevokedAt       int64  `json:"revoked_at"`
+	RefundSeconds   int64  `json:"refund_seconds"`
 }
 type Reconciliation struct {
 	ID               string   `json:"id"`
@@ -365,7 +367,7 @@ func (s *Store) recordEntitlementLocked(id, kind string, before, after User, now
 		return
 	}
 	s.state.Finance.Revision++
-	s.state.Finance.Sources[id] = EntitlementSource{ID: id, UID: after.UID, Kind: kind, Before: before.ExpiredAt, After: after.ExpiredAt, RoleBefore: before.Role, RoleAfter: after.Role, At: now, Sequence: s.state.Finance.Revision}
+	s.state.Finance.Sources[id] = EntitlementSource{ID: id, UID: after.UID, Kind: kind, Before: before.ExpiredAt, After: after.ExpiredAt, RoleBefore: before.Role, RoleAfter: after.Role, WhitelistBefore: before.WhitelistUntil, WhitelistAfter: after.WhitelistUntil, At: now, Sequence: s.state.Finance.Revision}
 }
 
 // Refund only the unconsumed duration belonging to this exact source. A newer
@@ -382,6 +384,26 @@ func (s *Store) refundSourceLocked(o *ShopOrder, now int64) error {
 	}
 	if source.ServiceID != "" {
 		return s.refundServiceSourceLocked(o, source, now)
+	}
+	if o.Product.Kind == 3 && o.Product.Days == -1 {
+		if !s.permanentWhitelistRefundableLocked(*o, source, u) {
+			return ErrConflict
+		}
+		before := u
+		u.ExpiredAt, u.Role, u.WhitelistUntil = source.Before, source.RoleBefore, source.WhitelistBefore
+		if u.PendingEmby && u.RegistrationCode == o.CodeKey {
+			u.PendingEmby = false
+			u.PendingEmbyDays = nil
+			u.EmbyGrantLocked = false
+			u.RegistrationSource = ""
+			u.RegistrationCode = ""
+		}
+		source.RevokedAt = now
+		s.state.Finance.Sources[id] = source
+		s.recordEntitlementLocked("refund:"+o.ID, "refund", before, u, now)
+		s.state.Users[u.UID] = u
+		s.reconcileRetentionEntitlementsLocked()
+		return nil
 	}
 	if u.EmbyID == "" && u.PendingEmby && u.RegistrationCode == o.CodeKey {
 		u.PendingEmby = false

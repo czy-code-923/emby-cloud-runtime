@@ -895,4 +895,12 @@ V2 用户端媒体资源（WebUI 媒体页使用）：
 
 ## 双重验证
 
+## 见微线路范围与证书清理
+
+| 方法 | 路径 | 权限 | 行为 |
+| --- | --- | --- | --- |
+| GET / PUT | `/api/v2/admin/playback-routes` | Admin | 返回实际 Emby 库与全部普通/白名单/分区线路；按 revision 保存独立的 library_ids，允许跨线路复用同库。PUT 要求 WebUI intent `playback-routes`。 |
+| POST | `/api/v2/admin/network/delete` | Admin | 密码复核、intent `network-certificate`，以 profile、expected_revision、confirm_domains 撤下所选入口并清理其不再被引用的证书；保留 DNS 凭据与线路。 |
+| 多方法 | `/api/v2/internal/emby-proxy` | 内部入口 | 仅接受固定网关密钥及绑定用户 token、Host、原 URI、原方法的 30 秒签名许可，实行线路范围与账号权限的交集；不使用控制器 API key 读取用户媒体。 |
+
 验证器 App、一次性备用码、后台开关、密钥部署、API 契约与恢复操作见 [双重验证（2FA）](../features/two-factor.md)。密码与 Telegram 扫码登录均接入第二步；旧客户端收到 `two_factor_required` 时不能把它当成登录成功。

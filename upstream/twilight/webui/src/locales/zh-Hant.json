@@ -4213,5 +4213,30 @@
     "occupied": "已使用及預留席位",
     "hint": "開通前查看餘量，席位以實際核驗為準。",
     "reservedHint": "已預留 {count} 個席位，含待開通資格及有效註冊卡。"
+  },
+  "v13": {
+    "permanent": "永久",
+    "permanentWhitelist": "永久白名單",
+    "permanentReason": "一次兌換，長期享有白名單權益，無需保號。",
+    "routesTitle": "播放線路與媒體庫",
+    "routesHelp": "自動讀取 Emby 媒體庫，每條線路獨立選擇。同一個媒體庫可以被多條線路選用；音樂、有聲書等分區的草稿線路也會列在這裡。",
+    "detectLibraries": "重新整理媒體庫與線路",
+    "librariesUnavailable": "暫時無法讀取 Emby 媒體庫，已有設定保持不變，請稍後重試。",
+    "ordinary": "普通線路",
+    "whitelist": "白名單線路",
+    "partition": "分區線路",
+    "draft": "分區尚未啟用",
+    "certificateEntry": "網域與憑證入口",
+    "explicitLibraries": "僅開放勾選的媒體庫",
+    "library": "媒體庫",
+    "emptyScope": "未勾選任何媒體庫，此線路將不提供媒體內容。",
+    "inheritScope": "沿用帳號現有媒體庫權限；分區線路仍限定在該分區的媒體庫內。",
+    "noLines": "請先儲存普通、白名單或分區播放地址。",
+    "routeBoundary": "線路範圍與帳號權益取交集：勾選不會授予帳號額外權益。普通帳號不能借用白名單或分區網域越權。新增或刪除媒體庫後，請重新整理並核對勾選。",
+    "saveRoutes": "儲存線路媒體庫",
+    "routesSaved": "線路媒體庫已儲存",
+    "deleteCertificate": "刪除憑證並撤下入口",
+    "deleteCertificateHelp": "將撤下目前所選 HTTPS 入口，再刪除其生產與測試憑證。線路設定與 DNS 憑證保留，其他入口不受影響；如憑證仍被其他入口引用則保留共享憑證。可重新設定、申請並發布。",
+    "oldEntrance": "歷史憑證入口"
   }
 }

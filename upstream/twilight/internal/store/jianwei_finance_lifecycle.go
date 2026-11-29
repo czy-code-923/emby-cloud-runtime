@@ -56,6 +56,14 @@ func (s *Store) ShopRefundPreview(id string) map[string]any {
 		}
 		return out
 	}
+	if o.Product.Kind == 3 && o.Product.Days == -1 {
+		if s.permanentWhitelistRefundableLocked(o, v, u) {
+			out["proven"] = true
+			out["result_expiry"] = v.Before
+			out["hint"] = "撤回本订单永久白名单并恢复购买前权益；存在后续独立变更时须人工核对"
+		}
+		return out
+	}
 	if u.EmbyID == "" && u.PendingEmby && u.RegistrationCode == o.CodeKey {
 		out["proven"] = true
 		out["hint"] = "撤回此订单尚未开通的资格；保留核销历史"

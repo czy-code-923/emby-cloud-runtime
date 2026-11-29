@@ -1684,6 +1684,7 @@ export interface UserTicketListItem {
 }
 
 export interface NetworkProfileStatus {
+ delete_domains?:string[];
  desired_origin?:string;
  configured:boolean;
  credential_saved:boolean;
@@ -1693,10 +1694,18 @@ export interface NetworkProfileStatus {
  active_certificate?:{domain:string;expires_at:number;days_remaining:number;staging:boolean;issuer:string}|null;
 }
 export interface NetworkStatus extends NetworkProfileStatus {
+ entry_labels?:Record<string,string>;
  profiles:Record<string,NetworkProfileStatus>;
  desired_origins:Record<string,string>;
  job:{phase:string;operation?:string;profile?:string;error?:string;updated_at?:number};
  automatic_renewal:{interval_hours:number;enabled:boolean;active:boolean};
+}
+
+export interface PlaybackRouteRule {host:string;restricted:boolean;library_ids:string[]}
+export interface PlaybackRouteSettings {
+ revision:number;items:PlaybackRouteRule[];
+ entries:{host:string;name:string;url:string;kind:string;profile:string;enabled:boolean}[];
+ libraries:{id:string;name:string;type:string}[];libraries_available:boolean;
 }
 
 export interface MiniAccount {

@@ -4213,5 +4213,30 @@
     "occupied": "Registered and reserved slots",
     "hint": "Availability is checked again when activating your account.",
     "reservedHint": "{count} slots reserved for pending activations and valid registration cards."
+  },
+  "v13": {
+    "permanent": "Permanent",
+    "permanentWhitelist": "Permanent whitelist",
+    "permanentReason": "Redeem once for lasting whitelist access, with no retention requirement.",
+    "routesTitle": "Playback routes and libraries",
+    "routesHelp": "Discover libraries from Emby and select them independently for each route. A library can be shared by multiple routes. Draft music and audiobook routes are also listed.",
+    "detectLibraries": "Refresh libraries and routes",
+    "librariesUnavailable": "Emby libraries are temporarily unavailable. Existing settings have been preserved.",
+    "ordinary": "Standard route",
+    "whitelist": "Whitelist route",
+    "partition": "Service route",
+    "draft": "Service not enabled",
+    "certificateEntry": "Domains and certificates",
+    "explicitLibraries": "Only allow selected libraries",
+    "library": "Library",
+    "emptyScope": "No libraries selected. This route will serve no media.",
+    "inheritScope": "Use existing account permissions. A service route remains limited to its own libraries.",
+    "noLines": "Save a standard, whitelist or service playback URL first.",
+    "routeBoundary": "Route scope intersects with account permissions: selection never grants extra access. Standard accounts cannot use whitelist or service domains to bypass permissions. Refresh and review selections after changing Emby libraries.",
+    "saveRoutes": "Save route libraries",
+    "routesSaved": "Route libraries saved",
+    "deleteCertificate": "Delete certificates and withdraw entry",
+    "deleteCertificateHelp": "Withdraw the selected HTTPS entry, then delete its production and test certificates. Route settings and DNS credentials are retained. Other entries remain active; certificates referenced by another entry are preserved. You can configure, issue and publish again.",
+    "oldEntrance": "Previous certificate entry"
   }
 }

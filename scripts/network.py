@@ -38,7 +38,7 @@ class Network:
             for path in self.root.glob(prefix+'playback-*.json'):
                 name=path.name[len(prefix):-5]
                 if valid_profile(name): extra.add(name)
-        return ['account','shop','playback']+sorted(extra)[:16]
+        return ['account','shop','playback']+sorted(extra,key=lambda p:(not bool(self.read('desired-'+p+'.json').get('domain') or self.read('applied-'+p+'.json').get('domain')),p))[:128]
 
     def read(self,name,default=None):
         try:return json.loads((self.root/name).read_text())
@@ -63,7 +63,8 @@ class Network:
         if not valid_profile(profile):raise ValueError('Unsupported ingress profile')
         allowed={'domain','email','cloudflare_token','accept_terms','staging','profile','expected_revision'}
         if set(body)-allowed:raise ValueError('Unsupported configuration field')
-        if profile.startswith('playback-') and profile not in self.profile_ids() and len(self.profile_ids())>=19:raise ValueError('At most 16 additional playback entrances are supported')
+        active=sum(bool(self.read('desired-'+p+'.json').get('domain') or self.read('applied-'+p+'.json').get('domain')) for p in self.profile_ids() if p.startswith('playback-'))
+        if profile.startswith('playback-') and not self.read('desired-'+profile+'.json').get('domain') and active>=64:raise ValueError('At most 64 additional playback entrances are supported')
         domain=validate_domain(body.get('domain',''))
         email=str(body.get('email','')).strip()
         if not re.fullmatch(r'[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}',email):raise ValueError('A valid certificate contact email is required')
@@ -105,7 +106,8 @@ class Network:
     def profile_status(self,profile):
         desired=self.read('desired-'+profile+'.json')
         applied=self.read('applied-'+profile+'.json')
-        return {'configured':bool(desired),'credential_saved':bool(desired.get('domain') and (self.root/'credentials'/(desired['domain']+'.ini')).exists()),'desired':desired,'applied':applied,
+        domains=sorted({v for v in [desired.get('domain'),applied.get('domain'),*self.read('delete-pending-'+profile+'.json').get('domains',[])] if v})
+        return {'configured':bool(desired.get('domain')),'delete_domains':domains,'credential_saved':bool(desired.get('domain') and (self.root/'credentials'/(desired['domain']+'.ini')).exists()),'desired':desired,'applied':applied,
                 'certificate':self.certificate(desired.get('domain'),desired.get('staging',False)),'active_certificate':self.certificate(applied.get('domain'))}
 
     def status(self):
@@ -119,23 +121,25 @@ class Network:
             except (OSError,subprocess.TimeoutExpired):pass
         return {**profiles['account'],'profiles':profiles,'job':self.read('job.json',{'phase':'idle'}),'automatic_renewal':renewal}
 
-    def start(self,operation,profile,revision):
+    def start(self,operation,profile,revision,confirm_domains=None):
         if not valid_profile(profile):raise ValueError("Unsupported ingress profile")
         if type(revision) is not int or revision<0:raise ValueError('A configuration revision is required')
-        if operation not in {'issue','renew','publish'}:raise ValueError('Unsupported certificate operation')
+        if operation not in {'issue','renew','publish','delete'}:raise ValueError('Unsupported certificate operation')
+        if operation=='delete' and (not isinstance(confirm_domains,list) or not confirm_domains or len(confirm_domains)>4 or sorted(confirm_domains)!=self.profile_status(profile)['delete_domains']):raise ValueError('Confirm the current certificate domains before deleting')
         with self.guard:
             if self.thread and self.thread.is_alive():raise ValueError('A network operation is already running')
             self.write('job.json',{'phase':'queued','operation':operation,'profile':profile,'updated_at':int(time.time())})
-            self.thread=threading.Thread(target=self.run,args=(operation,profile,revision),daemon=True)
+            self.thread=threading.Thread(target=self.run,args=(operation,profile,revision,confirm_domains),daemon=True)
             self.thread.start()
         return self.status()
 
-    def run(self,operation,profile="account",revision=None):
+    def run(self,operation,profile="account",revision=None,confirm_domains=None):
         try:
             with self.exclusive():
                 if revision is not None and self.read('desired-'+profile+'.json').get('revision',0)!=revision:raise ValueError('Configuration revision changed')
                 self.write('job.json',{'phase':'running','operation':operation,'profile':profile,'updated_at':int(time.time())})
-                if operation=='publish':self.publish(profile)
+                if operation=='delete':self.delete(profile,confirm_domains)
+                elif operation=='publish':self.publish(profile)
                 else:self.issue(renew=operation=='renew',profile=profile)
                 self.write('job.json',{'phase':'succeeded','operation':operation,'profile':profile,'updated_at':int(time.time())})
                 return True
@@ -242,6 +246,63 @@ class Network:
             (self.root/'pending-publish.json').unlink(missing_ok=True)
             raise
 
+    def unpublish(self,profile):
+        sites={key:self.read('applied-'+key+'.json') for key in self.profile_ids()}
+        if not sites.get(profile):return
+        sites[profile]={}
+        env=self.manager.root/'.env';path=self.root/'Caddyfile'
+        snapshot={'env':env.read_text(),'config':path.read_text() if path.exists() else None,'applied':{key:self.read('applied-'+key+'.json') for key in self.profile_ids()}}
+        compose=json.loads(subprocess.check_output(self.manager.dc('config','--format','json')))
+        image=compose['services'].get('edge',compose['services']['gateway'])['image']
+        if not re.fullmatch(r'(?:docker.io/(?:library/)?)?caddy@sha256:[0-9a-f]{64}',image):raise ValueError('Pinned gateway required')
+        self.write('pending-publish.json',snapshot)
+        try:
+            path.write_text(self.render_ingress(sites));path.chmod(0o600)
+            self.manager.command(['docker','run','--rm','--network','none','-e','BOT_INTERNAL_SECRET=validation-placeholder-not-a-secret','-v',str(path)+':/etc/caddy/Caddyfile:ro','-v',str(self.root/'letsencrypt')+':/etc/letsencrypt:ro',image,'caddy','validate','--config','/etc/caddy/Caddyfile'],timeout=60)
+            lines=[line for line in snapshot['env'].splitlines() if not line.startswith(('PUBLIC_SITE_ORIGIN=','PUBLIC_SHOP_ORIGIN='))]
+            lines+=['PUBLIC_SITE_ORIGIN='+sites.get('account',{}).get('origin','https://disabled.invalid'),'PUBLIC_SHOP_ORIGIN='+sites.get('shop',{}).get('origin','https://disabled.invalid')]
+            env.write_text('\n'.join(lines)+'\n');env.chmod(0o600)
+            self.manager.command(self.manager.dc('up','-d','--no-deps','--force-recreate','gateway'),timeout=60)
+            self.reload_edge()
+            for key,site in sites.items():
+                if site:self.probe_origin(site['domain'],key)
+            self.write('applied-'+profile+'.json',{})
+            self.write('previous-publish.json',snapshot)
+            (self.root/'pending-publish.json').unlink(missing_ok=True)
+        except Exception:
+            self.restore_ingress(snapshot)
+            (self.root/'pending-publish.json').unlink(missing_ok=True)
+            raise
+
+    def delete(self,profile,confirm_domains):
+        domains=self.profile_status(profile)['delete_domains']
+        if not domains or not isinstance(confirm_domains,list) or sorted(confirm_domains)!=domains:raise ValueError('Certificate domains changed; reload and confirm again')
+        domains=[validate_domain(v) for v in domains]
+        self.write('delete-pending-'+profile+'.json',{'domains':domains})
+        # Commit withdrawal before purging keys. A failed cleanup is retryable;
+        # it must never restore an entrance whose key was already removed.
+        self.unpublish(profile)
+        referenced=set()
+        for other in self.profile_ids():
+            if other!=profile:
+                referenced.update(v for v in [self.read('desired-'+other+'.json').get('domain'),self.read('applied-'+other+'.json').get('domain')] if v)
+        base=self.root/'letsencrypt'
+        if base.is_symlink():raise ValueError('Unsafe certificate directory')
+        for domain in domains:
+            if domain in referenced:continue
+            for prefix in ['jw-','jw-staging-']:
+                name=prefix+domain
+                paths=[base/'live'/name,base/'archive'/name,base/'renewal'/(name+'.conf')]
+                for target in paths:
+                    target.parent.resolve().relative_to(base.resolve())
+                    if target.is_symlink():raise ValueError('Unsafe certificate ownership')
+                if any(p.exists() for p in paths):
+                    self.manager.command(['/usr/bin/certbot','delete','--non-interactive','--cert-name',name,'--config-dir',str(base),'--work-dir',str(self.root/'certbot-work'),'--logs-dir',str(self.root/'certbot-logs')],timeout=120)
+                    if any(p.exists() for p in paths):raise ValueError('Certificate cleanup incomplete; retry')
+        old=self.read('desired-'+profile+'.json')
+        self.write('desired-'+profile+'.json',{'revision':old.get('revision',0)+1,'deleted':True,'updated_at':int(time.time())})
+        (self.root/('delete-pending-'+profile+'.json')).unlink(missing_ok=True)
+
     @staticmethod
     def render_ingress(sites):
         config="{\n admin 127.0.0.1:20191\n auto_https off\n}\n"
@@ -257,6 +318,7 @@ class Network:
   respond @management "Private administration entrance required" 403
   forward_auth 127.0.0.1:13000 {
    uri /api/v2/internal/emby-access
+   copy_headers X-JW-Permit
    header_up -Origin
    header_up X-JW-Gateway {$BOT_INTERNAL_SECRET}
    header_up X-JW-Host {http.request.host}
@@ -273,7 +335,15 @@ class Network:
    }
   }
   handle {
-   reverse_proxy 127.0.0.1:18096
+   reverse_proxy 127.0.0.1:13000 {
+    rewrite /api/v2/internal/emby-proxy
+    header_up -Origin
+    header_up X-JW-Gateway {$BOT_INTERNAL_SECRET}
+    header_up X-JW-URI {http.request.orig_uri}
+    header_up X-JW-Method {http.request.orig_method}
+    header_up X-JW-Host {http.request.host}
+    header_up X-JW-Client-IP {http.request.remote.host}
+   }
   }
  }
 '''

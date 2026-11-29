@@ -61,7 +61,7 @@ func shopAdminText(o store.ShopOrder) string {
 	if o.Status == "issued" || o.Status == "redeemed" {
 		hint = "此订单已处理，无需再次通过。"
 	}
-	return fmt.Sprintf("见微 · 管理员订单核验\n\n订单：%s\n商品：%s · %d天\n金额：¥%.2f\n渠道：%s\n买家UID：%d\n状态：%s\n\n%s", o.ID, o.Product.Name, o.Product.Days, float64(o.Product.PriceCents)/100, o.Channel, o.UID, o.Status, hint)
+	return fmt.Sprintf("见微 · 管理员订单核验\n\n订单：%s\n商品：%s · %s\n金额：¥%.2f\n渠道：%s\n买家UID：%d\n状态：%s\n\n%s", o.ID, o.Product.Name, shopDurationLabel(o.Product.Days), float64(o.Product.PriceCents)/100, o.Channel, o.UID, o.Status, hint)
 }
 func (a *App) runShopAdminNotices(ctx context.Context) {
 	if !a.telegramAvailable() {

@@ -208,8 +208,13 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 						if base < time.Now().Unix() {
 							base = time.Now().Unix()
 						}
-						u.ExpiredAt = base + int64(days)*86400
-						u.WhitelistUntil = whiteBase + int64(days)*86400
+						if days == -1 {
+							u.ExpiredAt = permanentExpiryUnix
+							u.WhitelistUntil = 0
+						} else {
+							u.ExpiredAt = base + int64(days)*86400
+							u.WhitelistUntil = whiteBase + int64(days)*86400
+						}
 					}
 					if u.EmbyID == "" {
 						u.PendingEmby = true

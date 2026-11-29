@@ -175,6 +175,7 @@ func (a *App) handleMediaGatewayAccess(w http.ResponseWriter, r *http.Request, _
 			fail(w, 429, "请求过于频繁")
 			return
 		}
+		a.writeMediaPermit(w, r, 0)
 		w.WriteHeader(204)
 		return
 	}
@@ -331,11 +332,12 @@ func (a *App) handleMediaGatewayAccess(w http.ResponseWriter, r *http.Request, _
 		cache.items[key] = entry
 		cache.mu.Unlock()
 	}
+	a.writeMediaPermit(w, r, u.UID)
 	w.WriteHeader(204)
 }
 
 func (a *App) mediaGatewayClientIP(r *http.Request) string {
-	if r.Method != http.MethodGet || r.URL.Path != "/api/v2/internal/emby-access" {
+	if r.URL.Path != "/api/v2/internal/emby-proxy" && (r.Method != http.MethodGet || r.URL.Path != "/api/v2/internal/emby-access") {
 		return ""
 	}
 	secret := a.cfg().BotInternalSecret

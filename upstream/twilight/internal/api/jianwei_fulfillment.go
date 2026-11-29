@@ -30,7 +30,7 @@ func (a *App) runShopDeliveries(ctx context.Context) {
 			if bot := strings.TrimPrefix(identity.Username, "@"); identityErr == nil && bot != "" {
 				rows = append(rows, []map[string]any{{"text": "验证并使用卡码", "url": "https://t.me/" + bot + "?start=redeem_" + code}})
 			}
-			text += fmt.Sprintf("卡码已交付 · %d天\n专属单次码：%s\n\n仅限本人使用，核销后生效。", o.Product.Days, code)
+			text += fmt.Sprintf("卡码已交付 · %s\n专属单次码：%s\n\n仅限本人使用，核销后生效。", shopDurationLabel(o.Product.Days), code)
 		} else {
 			text += map[string]string{"paid_hold": "已核实收款，交付暂挂；请联系管理员处理名额或资格。", "refund_pending": "已进入退款处理，相关卡码已冻结；原订单可证明的未消费权益已撤回。实际资金退款请等待管理员核实。", "refunded": "退款完成已登记；现金以本方实际到账为准，积分订单已退回原钱包。"}[o.Status]
 		}
@@ -41,4 +41,11 @@ func (a *App) runShopDeliveries(ctx context.Context) {
 		}
 		_ = a.store().MarkShopDelivered(o.ID, o.UID, o.Status)
 	}
+}
+
+func shopDurationLabel(days int) string {
+	if days == -1 {
+		return "永久"
+	}
+	return fmt.Sprintf("%d天", days)
 }

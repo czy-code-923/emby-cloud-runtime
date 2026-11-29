@@ -4,6 +4,7 @@ if os.name!='posix':raise unittest.SkipTest('Linux host network executor')
 import importlib.util
 from pathlib import Path
 import tempfile
+import shutil
 from unittest.mock import patch
 spec=importlib.util.spec_from_file_location('network_module',Path(__file__).resolve().parents[1]/'scripts/network.py')
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
@@ -63,3 +64,46 @@ class NetworkTest(unittest.TestCase):
   self.assertIn('header_up X-JW-Host {http.request.host}',config)
   self.assertIn('Private administration entrance required',config)
   self.assertNotIn('/api/v2/commerce/*',config)
+
+ def certificate_fixture(self,domain):
+  base=self.network.root/'letsencrypt'
+  for prefix in ['jw-','jw-staging-']:
+   for kind in ['live','archive']:(base/kind/(prefix+domain)).mkdir(parents=True,exist_ok=True)
+   renewal=base/'renewal';renewal.mkdir(exist_ok=True);(renewal/(prefix+domain+'.conf')).write_text('disposable-fixture')
+  credentials=self.network.root/'credentials';credentials.mkdir(exist_ok=True);(credentials/(domain+'.ini')).write_text('fixture-dns-scope')
+  self.network.write('desired-playback.json',{'domain':domain,'revision':4})
+  return base
+
+ def test_delete_confirms_domains_withdraws_first_and_retains_dns_credentials(self):
+  domain='play.example.com';base=self.certificate_fixture(domain);steps=[]
+  def remove(args,**kwargs):
+   self.assertEqual(steps[0],'withdraw');name=args[args.index('--cert-name')+1];self.assertIn(name,['jw-'+domain,'jw-staging-'+domain]);steps.append(name)
+   for kind in ['live','archive']:shutil.rmtree(base/kind/name)
+   (base/'renewal'/(name+'.conf')).unlink()
+  self.manager.command=remove
+  with patch.object(self.network,'unpublish',side_effect=lambda p:steps.append('withdraw')):
+   with self.assertRaises(ValueError):self.network.delete('playback',['other.example.com'])
+   self.network.delete('playback',[domain])
+  self.assertEqual(len(steps),3);self.assertTrue(self.network.read('desired-playback.json')['deleted'])
+  self.assertEqual(self.network.read('desired-playback.json')['revision'],5)
+  self.assertTrue((self.network.root/'credentials'/(domain+'.ini')).exists())
+
+ def test_failed_withdrawal_keeps_keys_and_partial_cleanup_is_retryable(self):
+  domain='play.example.com';base=self.certificate_fixture(domain);self.manager.command=lambda *a,**k:None
+  with patch.object(self.network,'unpublish',side_effect=ValueError('fixture Caddy validation failed')):
+   with self.assertRaises(ValueError):self.network.delete('playback',[domain])
+  self.assertTrue((base/'live'/('jw-'+domain)).exists())
+  with patch.object(self.network,'unpublish'):
+   with self.assertRaises(ValueError):self.network.delete('playback',[domain])
+  self.assertEqual(self.network.read('delete-pending-playback.json')['domains'],[domain])
+  self.assertEqual(self.network.read('desired-playback.json')['revision'],4)
+
+ def test_shared_certificate_is_retained_and_symlinked_directories_are_rejected(self):
+  domain='shared.example.com';base=self.certificate_fixture(domain)
+  self.network.write('desired-shop.json',{'domain':domain,'revision':1})
+  with patch.object(self.network,'unpublish'),patch.object(self.manager,'command',create=True) as command:
+   self.network.delete('playback',[domain]);command.assert_not_called()
+  self.assertTrue((base/'live'/('jw-'+domain)).exists())
+  domain='unsafe.example.com';self.certificate_fixture(domain);shutil.rmtree(base/'archive'/('jw-'+domain));(base/'archive'/('jw-'+domain)).symlink_to(self.manager.state,target_is_directory=True)
+  with patch.object(self.network,'unpublish'):
+   with self.assertRaises(ValueError):self.network.delete('playback',[domain])

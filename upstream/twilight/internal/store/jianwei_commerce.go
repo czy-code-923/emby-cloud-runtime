@@ -21,6 +21,11 @@ type ShopProduct struct {
 	Stock          int    `json:"stock"` // -1 unlimited; otherwise includes pending reservations.
 	Recommendation string `json:"recommendation,omitempty"`
 }
+
+func ValidShopProductDays(p ShopProduct) bool {
+	return p.Days >= 1 && p.Days <= 3650 || p.ServiceID == "" && p.Kind == 3 && p.Days == -1
+}
+
 type ShopSettings struct {
 	Channels         []PaymentChannel `json:"channels,omitempty"`
 	DefaultChannel   string           `json:"default_channel,omitempty"`
@@ -113,7 +118,7 @@ func (s *Store) SaveShopConfiguration(settings ShopSettings, expected int64) err
 	ids := map[string]bool{}
 	readyProduct := false
 	for _, p := range settings.Products {
-		if p.ID == "" || len(p.ID) > 40 || ids[p.ID] || strings.TrimSpace(p.Name) == "" || len(p.Name) > 120 || len(p.Recommendation) > 720 || p.Days < 1 || p.Days > 3650 || p.PriceCents < 0 || (p.Enabled && p.PriceCents < 1) || p.PriceCents > 10000000 || (p.Kind != 1 && p.Kind != 2 && p.Kind != 3) || p.Stock < -1 {
+		if p.ID == "" || len(p.ID) > 40 || ids[p.ID] || strings.TrimSpace(p.Name) == "" || len(p.Name) > 120 || len(p.Recommendation) > 720 || !ValidShopProductDays(p) || p.PriceCents < 0 || (p.Enabled && p.PriceCents < 1) || p.PriceCents > 10000000 || (p.Kind != 1 && p.Kind != 2 && p.Kind != 3) || p.Stock < -1 {
 			return ErrInvalid
 		}
 		ids[p.ID] = true

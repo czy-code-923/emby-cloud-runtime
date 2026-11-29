@@ -121,6 +121,7 @@ type PostgresTargetStatus struct {
 }
 
 type State struct {
+	PlaybackRoutes          PlaybackRouteState                     `json:"playback_routes,omitempty"`
 	Services                ServiceState                           `json:"services,omitempty"`
 	MediaRequestQuotas      map[int64]MediaRequestQuota            `json:"media_request_quotas,omitempty"`
 	MediaClientLogins       map[string]MediaClientLogin            `json:"media_client_logins,omitempty"`
@@ -3115,7 +3116,7 @@ func (s *Store) deleteUserStateLocked(uid int64) error {
 	}
 	delete(s.state.Finance.Holds, uid)
 	delete(s.state.Services.Grants, uid)
-	delete(s.state.Services.LibraryBaseline,uid)
+	delete(s.state.Services.LibraryBaseline, uid)
 	u, ok := s.state.Users[uid]
 	if !ok {
 		return ErrNotFound

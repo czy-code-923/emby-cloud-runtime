@@ -29,10 +29,10 @@ export function MembershipCatalog({catalog,logged,busy,eligibility,onPurchase}:{
   <div className={s.categoryTabs} aria-label={t("v8.productCategories")}>{[1,2,3,...(catalog?.products.some(p=>p.service_id)?[4]:[])].map(k=><button key={k} type="button" aria-pressed={kind===k} className={kind===k?s.categoryActive:""} onClick={()=>setKind(k)}>{title(k)}<small>{catalog?.products.filter(p=>inCategory(p,k)).length||0}</small></button>)}</div>
   <p className={s.sub}>{t(kind===4?"v10.serviceReason":kind===1?"v8.reasonRegister":kind===2?"v8.reasonRenew":"v8.reasonWhite")}</p>
   <div className={s.grid}>{items.map(p=><article className={s.product} key={p.id}>
-   <div className={s.row}><span className={s.productKind}>{title(p.kind)}</span><span className={s.duration}>{p.days} {t("mini.days")}</span></div>
+   <div className={s.row}><span className={s.productKind}>{title(p.kind)}</span><span className={s.duration}>{p.days===-1?t("v13.permanent"):`${p.days} ${t("mini.days")}`}</span></div>
    <h2>{p.name}</h2><p className={s.price}>{money(p.price_cents)}</p>
    <p className={s.productReason}><Check size={16}/><span>{reason(p)}</span></p>
-   <small className={s.sub}>{t(p.days<=31?"v8.reasonMonth":p.days<=100?"v8.reasonQuarter":"v8.reasonLong")}</small>
+   <small className={s.sub}>{t(p.days===-1?"v13.permanentReason":p.days<=31?"v8.reasonMonth":p.days<=100?"v8.reasonQuarter":"v8.reasonLong")}</small>
    {p.kind===2&&(eligibility?.whitelist_until||0)>Date.now()/1000&&<p className={s.sub}>{t("v8.whiteRenewalNote")}</p>}
    <Button disabled={!logged||busy} onClick={()=>{setProduct(p);setChannel(catalog?.default_channel||channels[0]?.id||"")}}>{!logged?t("v8.loginToBuy"):!eligible(p)?blocked(p):t("v8.chooseProduct")}<ArrowUpRight size={16}/></Button>
   </article>)}</div>
