@@ -2124,3 +2124,8 @@ V2 签到资源为 `GET /api/v2/signin/summary`、`POST /api/v2/signin`、`POST 
 ## 双重验证
 
 验证器 App、一次性备用码、后台开关、密钥部署、API 契约与恢复操作见 [双重验证（2FA）](../features/two-factor.md)。密码与 Telegram 扫码登录均接入第二步；旧客户端收到 `two_factor_required` 时不能把它当成登录成功。
+
+
+## 批量独立身份授权
+
+`POST /api/v2/admin/users/batch/identities` 仅限管理员，要求 WebUI CSRF intent `member-identities-batch`。请求包含 `confirm=BATCH_SERVICE_IDENTITIES`、`service_id`、`days`（1至3650天，0结束身份）、`revision`（GET `/api/v2/admin/member-services` 返回的 `grant_revision`）及 `uids` 或既有批量筛选选择。最多200人，不允许通过身份 ID 授予管理员或白名单；管理员、有效白名单和停用用户跳过。返回逐项 `updated`、`skipped`、`failed` 以及 `policy_sync_pending`。逐用户使用相同 Store 授权、容量与来源记录逻辑；遇授权版本变化停止余下操作，避免重复延长。其它身份和普通影视有效期不变。播放策略同步有总超时，待同步项可用既有 Emby 状态对账处理。保存会记录管理员审计。

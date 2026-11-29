@@ -110,19 +110,15 @@ func (a *App) handleFinanceAction(w http.ResponseWriter, r *http.Request, _ Para
 	ok(w, "操作已记录；账本、冻结与权益状态已原子更新", nil)
 }
 func (a *App) memberPointsItems(u store.User) []map[string]any {
-	p := a.store().RetentionPolicy()
 	items := []map[string]any{}
 	services := a.store().Services().Items
-	base := u.EmbyID != "" && !u.MainMembershipMissing && u.Active && u.ExpiredAt >= 0 && u.Role != store.RoleAdmin
-	for _, sku := range []string{"month", "quarter", "year"} {
-		points, days := p.MonthPoints, 30
-		if sku == "quarter" {
-			points, days = p.QuarterPoints, 90
+	shop := a.store().ShopConfiguration()
+	base := u.EmbyID != "" && !u.MainMembershipMissing && u.Active && u.ExpiredAt >= 0 && u.Role != store.RoleAdmin && !store.ShopPurchaseProtected(u) && !u.RebindingInProgress && (!u.EmbyDisabled || u.EmbyAutoDisabled)
+	for _, plan := range shop.LegacyPointsPlans {
+		if !plan.Enabled {
+			continue
 		}
-		if sku == "year" {
-			points, days = p.YearPoints, 365
-		}
-		items = append(items, map[string]any{"id": sku, "name": map[string]string{"month": "影视月卡", "quarter": "影视季卡", "year": "影视年卡"}[sku], "points": points, "days": days, "can_purchase": base && p.Enabled})
+		items = append(items, map[string]any{"id": plan.ID, "name": plan.Name, "points": plan.Points, "days": plan.Days, "kind": 2, "identity_title": "普通用户", "catalog_revision": shop.Revision, "can_purchase": base})
 	}
 	for _, v := range services {
 		if !v.Enabled || !v.PointsEnabled {
@@ -147,13 +143,25 @@ func (a *App) memberPointsItems(u store.User) []map[string]any {
 		}
 		items = append(items, map[string]any{"id": "catalog-" + v.ID, "name": v.Name, "identity_title": title, "catalog_revision": a.store().ShopConfiguration().Revision, "points": v.PointsPrice, "days": v.Days, "service_id": v.ServiceID, "kind": v.Kind, "whitelist_action": v.WhitelistAction, "can_purchase": e == nil})
 	}
+	for _, item := range items {
+		if item["kind"] == nil {
+			kind := 1
+			if a.store().ServiceGrants(u.UID)[asString(item["service_id"])] != 0 {
+				kind = 2
+			}
+			item["kind"] = kind
+		}
+		if item["can_purchase"] != true {
+			item["unavailable_reason"] = a.pointsUnavailableReason(u, item)
+		}
+	}
 	return items
 }
 func (a *App) handlePointsCatalog(w http.ResponseWriter, r *http.Request, _ Params) {
 	u := effectiveMember(current(r).User)
 	items := a.memberPointsItems(u)
 	can := false
-	enabled := a.store().RetentionPolicy().Enabled
+	enabled := len(items) > 0
 	for _, item := range items {
 		if item["can_purchase"] == true {
 			can = true

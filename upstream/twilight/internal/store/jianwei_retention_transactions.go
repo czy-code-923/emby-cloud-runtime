@@ -20,6 +20,13 @@ func (s *Store) retentionSpecialPreviewLocked(u User, r RetentionMember, p reten
 	balance := s.availablePointsLocked(u.UID)
 	progress := s.retentionProgressLocked(r, now)
 	cost, days := retentionCard(p, action)
+	if action != "rescue" {
+		plan, ok := s.legacyPointsPlanLocked(action)
+		if !ok || !plan.Enabled {
+			return RetentionQuote{}, retention.ErrUnavailable
+		}
+		cost, days = plan.Points, int64(plan.Days)*retention.Day
+	}
 	if action == "rescue" {
 		if !r.Member.Participation || now < r.Member.PlaybackEnd || now >= r.Member.PlaybackEnd+p.RescueSeconds {
 			return RetentionQuote{}, retention.ErrUnavailable
@@ -32,6 +39,8 @@ func (s *Store) retentionSpecialPreviewLocked(u User, r RetentionMember, p reten
 		return RetentionQuote{}, ErrInvalid
 	}
 	q := RetentionQuote{UID: u.UID, Action: action, Version: r.Member.Version, Balance: balance, Watch: progress.Seconds, End: u.ExpiredAt, PolicyRevision: s.state.Retention.Policy.Revision}
+	q.CatalogRevision = s.state.Shop.Revision
+	q.CardSeconds = days
 	q.Selection = retention.Selection{WindowID: retention.WindowID(r.Member), WindowStart: r.Member.PlaybackEnd - p.CycleSeconds, WindowEnd: r.Member.PlaybackEnd, Target: action, Cost: cost, Available: balance, WatchSeconds: progress.Seconds, PointsShortfall: max(0, cost-balance), WatchShortfall: max(int64(0), p.WatchSeconds-progress.Seconds), ExpiresAt: now + 120, NextSwitchAt: r.Member.NextSwitchAt, Risk: action == "rescue"}
 	return q, nil
 }
@@ -84,7 +93,11 @@ func (s *Store) retentionSpecialConfirmLocked(u User, r RetentionMember, p reten
 		if !purchase {
 			return retention.ErrConsent
 		}
-		cost, days := retentionCard(p, q.Action)
+		plan, ok := s.legacyPointsPlanLocked(q.Action)
+		if !ok || !plan.Enabled || q.CatalogRevision != s.state.Shop.Revision || q.CardSeconds != int64(plan.Days)*retention.Day {
+			return retention.ErrStale
+		}
+		cost, days := plan.Points, int64(plan.Days)*retention.Day
 		if cost <= 0 || cost != q.Selection.Cost || s.availablePointsLocked(u.UID) < cost {
 			return ErrInsufficientPoints
 		}

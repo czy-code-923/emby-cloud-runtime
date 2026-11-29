@@ -4300,5 +4300,31 @@
     "unitSeconds": "Seconds",
     "minimumInterval": "The minimum interval is 30 seconds; keep viewing samples at 30 seconds.",
     "viewHistory": "Task history and schedule"
+  },
+  "v16": {
+    "legacyPlans": "Original points plans · ordinary renewal",
+    "legacyHelp": "Edit names, durations, prices and listings. Existing codes, orders and A-mode retention rules stay intact.",
+    "scopedProducts": "Independent identity products",
+    "scopedHelp": "Add registration and renewal drafts, then price and list each channel separately. Administrators manage new domain certificates.",
+    "addScopedDrafts": "Add registration / renewal drafts",
+    "included": "Included in your current access",
+    "needsIdentity": "Activate this identity before renewing it",
+    "needsAccount": "Activate Emby before renewal",
+    "useRenewal": "This identity exists; use a renewal card",
+    "accountUnavailable": "Account disabled or rebinding",
+    "unavailable": "Unavailable; check stock and identity settings",
+    "insufficient": "Not enough available points",
+    "redeemAvailable": "Available · confirm to issue a code",
+    "browseOnly": "Browse listed products to see why this account cannot redeem them.",
+    "shopManagement": "Cash and points products",
+    "servicePointsHelp": "One automatic registration/renewal card. Use product management for separate plans and durations.",
+    "planName": "Plan name",
+    "batchIdentities": "Batch independent identities",
+    "batchHelp": "Change one identity for up to 200 users. Other rights remain intact; admins and active whitelist users are skipped.",
+    "batchRevokeConfirm": "End this identity for the selected users? Other rights remain intact.",
+    "batchConfirm": "Confirm batch changes",
+    "batchSuccess": "Identity batch completed",
+    "batchFailed": "Some users were not processed; review the results",
+    "batchPartial": "Updated {updated}; skipped {skipped}; failed {failed}; sync pending {pending}."
   }
 }

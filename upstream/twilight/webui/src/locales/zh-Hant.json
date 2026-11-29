@@ -4300,5 +4300,31 @@
     "unitSeconds": "秒",
     "minimumInterval": "最短間隔為30秒；觀影採樣建議保留30秒。",
     "viewHistory": "查看任務歷史與排程"
+  },
+  "v16": {
+    "legacyPlans": "原积分套餐 · 普通影视续期",
+    "legacyHelp": "分别编辑名称、天数、积分和上下架。仅发普通影视续期码；不会修改已发码、历史订单或 A 方式保号规则。",
+    "scopedProducts": "独立身份商品",
+    "scopedHelp": "添加开通／续期商品草稿，再分别设置现金与积分价格及上下架。首次开通与已有身份续期必须区分；新域名证书请自行申请发布。",
+    "addScopedDrafts": "添加开通／续期草稿",
+    "included": "当前权益已包含，无需兑换",
+    "needsIdentity": "请先开通此身份，再使用续期卡",
+    "needsAccount": "请先开通 Emby，再兑换续期卡",
+    "useRenewal": "此身份已有记录，请选择续期卡",
+    "accountUnavailable": "账号停用或换绑中，暂不可兑换",
+    "unavailable": "暂不可兑换，请检查库存及身份入口",
+    "insufficient": "可用积分不足",
+    "redeemAvailable": "可兑换 · 确认后扣分发码",
+    "browseOnly": "当前账号暂无可兑换套餐，可浏览上架商品并查看原因。",
+    "shopManagement": "现金与积分商品管理",
+    "servicePointsHelp": "此处是一张自动区分开通／续期的简易积分卡；多个时长、分别定价的卡种请到商品管理配置。",
+    "planName": "套餐名称",
+    "batchIdentities": "批量独立身份",
+    "batchHelp": "只调整所选独立身份，保留其他权益；管理员及有效白名单自动跳过。最多200人。",
+    "batchRevokeConfirm": "确认结束所选独立身份？其他权益保持不变。",
+    "batchConfirm": "确认批量调整",
+    "batchSuccess": "批量身份调整已完成",
+    "batchFailed": "部分用户未处理，请检查结果后再试",
+    "batchPartial": "已更新 {updated} 人，跳过 {skipped} 人，失败 {failed} 人；待同步 {pending} 人。"
   }
 }

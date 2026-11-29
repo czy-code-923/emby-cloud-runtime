@@ -8,6 +8,7 @@ import "net/http"
 // this collection as it grows.
 func (a *App) registerV2Routes() {
 	a.add(http.MethodGet, "/api/v2/admin/member-services", AuthAdmin, a.handleAdminServices)
+	a.add(http.MethodPost, "/api/v2/admin/users/batch/identities", AuthAdmin, a.handleBatchServiceIdentities)
 	a.add(http.MethodPut, "/api/v2/admin/member-services", AuthAdmin, a.handleAdminServices)
 	a.add(http.MethodPost, "/api/v2/admin/member-services/codes", AuthAdmin, a.handleServiceCards)
 	a.add(http.MethodGet, "/api/v2/admin/users/:uid/identities", AuthAdmin, a.handleUserIdentities)

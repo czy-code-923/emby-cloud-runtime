@@ -513,6 +513,10 @@ func (s *Store) CreatePointsOrderWithCapacity(uid int64, id, sku, requestKey, co
 		product := ShopProduct{ID: "points-" + sku, Name: map[string]string{"month": "积分月卡", "quarter": "积分季卡", "year": "积分年卡"}[sku], Kind: 2, Days: int(seconds / 86400), Stock: -1, Enabled: true}
 		isCatalog := strings.HasPrefix(sku, "catalog-")
 		isService := strings.HasPrefix(sku, "svc-")
+		legacy, legacyFound := s.legacyPointsPlanLocked(sku)
+		if !isCatalog && !isService && legacyFound {
+			cost, product.Name, product.Days = legacy.Points, legacy.Name, legacy.Days
+		}
 		if isService {
 			var err error
 			product, cost, err = s.servicePointsProductLocked(u, sku, now)
@@ -536,7 +540,10 @@ func (s *Store) CreatePointsOrderWithCapacity(uid int64, id, sku, requestKey, co
 		if len(expectedCost) < 1 || len(expectedCost) > 3 || expectedCost[0] != cost || ((isService || isCatalog) && (len(expectedCost) < 2 || expectedCost[1] != product.Days)) || (isCatalog && (len(expectedCost) != 3 || int64(expectedCost[2]) != s.state.Shop.Revision)) {
 			return ErrConflict
 		}
-		if (!isService && !isCatalog && !p.Enabled) || cost <= 0 {
+		if !isService && !isCatalog && s.state.Shop.LegacyPointsPlans != nil && (len(expectedCost) != 3 || expectedCost[1] != product.Days || int64(expectedCost[2]) != s.state.Shop.Revision) {
+			return ErrConflict
+		}
+		if (!isService && !isCatalog && (!legacyFound || !legacy.Enabled)) || cost <= 0 {
 			return ErrInvalid
 		}
 		if s.availablePointsLocked(uid) < cost {

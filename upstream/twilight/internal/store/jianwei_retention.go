@@ -32,14 +32,16 @@ type RetentionMember struct {
 	QualifiedAt     int64            `json:"qualified_at"`
 }
 type RetentionQuote struct {
-	UID            int64               `json:"uid"`
-	Selection      retention.Selection `json:"selection"`
-	Action         string              `json:"action,omitempty"`
-	Version        int64               `json:"version,omitempty"`
-	Balance        int                 `json:"balance,omitempty"`
-	Watch          int64               `json:"watch,omitempty"`
-	End            int64               `json:"end,omitempty"`
-	PolicyRevision int64               `json:"policy_revision,omitempty"`
+	CatalogRevision int64               `json:"catalog_revision,omitempty"`
+	CardSeconds     int64               `json:"card_seconds,omitempty"`
+	UID             int64               `json:"uid"`
+	Selection       retention.Selection `json:"selection"`
+	Action          string              `json:"action,omitempty"`
+	Version         int64               `json:"version,omitempty"`
+	Balance         int                 `json:"balance,omitempty"`
+	Watch           int64               `json:"watch,omitempty"`
+	End             int64               `json:"end,omitempty"`
+	PolicyRevision  int64               `json:"policy_revision,omitempty"`
 }
 type RetentionLedger struct {
 	retention.Settlement

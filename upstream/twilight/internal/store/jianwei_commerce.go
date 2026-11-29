@@ -37,15 +37,16 @@ func ShopPurchaseProtected(u User) bool {
 }
 
 type ShopSettings struct {
-	Channels         []PaymentChannel `json:"channels,omitempty"`
-	DefaultChannel   string           `json:"default_channel,omitempty"`
-	DonationQR       string           `json:"donation_qr,omitempty"`
-	Revision         int64            `json:"revision"`
-	Enabled          bool             `json:"enabled"`
-	Instructions     string           `json:"instructions"`
-	ReceivingAccount string           `json:"receiving_account"`
-	Channel          string           `json:"channel"`
-	Products         []ShopProduct    `json:"products"`
+	LegacyPointsPlans []LegacyPointsPlan `json:"legacy_points_plans,omitempty"`
+	Channels          []PaymentChannel   `json:"channels,omitempty"`
+	DefaultChannel    string             `json:"default_channel,omitempty"`
+	DonationQR        string             `json:"donation_qr,omitempty"`
+	Revision          int64              `json:"revision"`
+	Enabled           bool               `json:"enabled"`
+	Instructions      string             `json:"instructions"`
+	ReceivingAccount  string             `json:"receiving_account"`
+	Channel           string             `json:"channel"`
+	Products          []ShopProduct      `json:"products"`
 }
 type PaymentChannel struct {
 	ID           string `json:"id"`
@@ -101,6 +102,7 @@ func (s *Store) ShopConfiguration() ShopSettings {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	v := s.state.Shop
+	v.LegacyPointsPlans = s.legacyPointsPlansLocked()
 	// Empty installations expose a JSON array, never null. Both catalogue
 	// editors and snapshots can legitimately have no products yet.
 	v.Products = append([]ShopProduct{}, v.Products...)
@@ -122,6 +124,9 @@ func (s *Store) ShopConfiguration() ShopSettings {
 	return v
 }
 func (s *Store) SaveShopConfiguration(settings ShopSettings, expected int64) error {
+	if settings.LegacyPointsPlans != nil && !validLegacyPointsPlans(settings.LegacyPointsPlans) {
+		return ErrInvalid
+	}
 	if len(settings.Products) > 128 || len(settings.Instructions) > 4000 || len(settings.ReceivingAccount) > 100 || len(settings.Channel) > 60 {
 		return ErrInvalid
 	}
@@ -177,6 +182,14 @@ func (s *Store) SaveShopConfiguration(settings ShopSettings, expected int64) err
 			}
 		}
 		settings.Revision = expected + 1
+		if s.state.Shop.LegacyPointsPlans == nil && sameLegacyPointsPlans(settings.LegacyPointsPlans, s.legacyPointsPlansLocked()) {
+			settings.LegacyPointsPlans = nil
+		}
+		if settings.LegacyPointsPlans == nil {
+			settings.LegacyPointsPlans = cloneSlice(s.state.Shop.LegacyPointsPlans)
+		} else {
+			settings.LegacyPointsPlans = cloneSlice(settings.LegacyPointsPlans)
+		}
 		settings.Products = cloneSlice(settings.Products)
 		settings.Channels = cloneSlice(settings.Channels)
 		s.state.Shop = settings

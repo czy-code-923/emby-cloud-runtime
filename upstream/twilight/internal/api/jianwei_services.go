@@ -115,7 +115,7 @@ func (a *App) handleAdminServices(w http.ResponseWriter, r *http.Request, _ Para
 			libraries = append(libraries, map[string]string{"id": id, "name": asString(f["Name"])})
 		}
 	}
-	ok(w, "OK", map[string]any{"revision": cfg.Revision, "items": cfg.Items, "libraries": libraries, "libraries_available": e == nil, "emby_backend": "current"})
+	ok(w, "OK", map[string]any{"revision": cfg.Revision, "grant_revision": cfg.GrantRevision, "items": cfg.Items, "libraries": libraries, "libraries_available": e == nil, "emby_backend": "current"})
 }
 func (a *App) handleServiceCards(w http.ResponseWriter, r *http.Request, _ Params) {
 	if requireAdmin(w, r) || !requireWebUIIntent(w, r, "member-services") {
