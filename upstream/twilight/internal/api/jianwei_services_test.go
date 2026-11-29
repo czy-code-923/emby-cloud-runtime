@@ -136,10 +136,15 @@ func TestJianweiServiceDraftValidationAndCertificateOrigins(t *testing.T) {
 	if e := a.store().SaveServices(items, 0); e != nil {
 		t.Fatal(e)
 	}
+	draftFound := false
 	for _, origin := range a.configuredIngressOrigins() {
-		if origin == items[0].Lines[0] {
-			t.Fatal("disabled service published")
-		}
+		draftFound = draftFound || origin == items[0].Lines[0]
+	}
+	if !draftFound {
+		t.Fatal("draft missing certificate preparation entry")
+	}
+	if matched, allowed := a.serviceHostAccess(store.User{Role: store.RoleAdmin}, "music.example.test"); !matched || allowed {
+		t.Fatal("draft certificate entry granted disabled service access")
 	}
 	items[0].Enabled = true
 	if e := store.ValidateMemberServices(items); e == nil || !strings.Contains(e.Error(), "媒体库") {

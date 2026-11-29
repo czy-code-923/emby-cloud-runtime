@@ -187,7 +187,7 @@ func (a *App) handleShopOrders(w http.ResponseWriter, r *http.Request, _ Params)
 	for _, o := range orders[start:end] {
 		items = append(items, a.shopOrderView(o, false))
 	}
-	ok(w, "OK", map[string]any{"username": u.Username, "has_emby": u.EmbyID != "", "whitelist_until": u.WhitelistUntil, "protected": u.Role == store.RoleAdmin || u.ExpiredAt < 0 || u.Role == store.RoleWhitelist && u.WhitelistUntil == 0, "eligible_service_products": a.store().ShopEligibleProductIDs(u.UID), "items": items, "page": page, "total": len(orders), "has_next": end < len(orders)})
+	ok(w, "OK", map[string]any{"username": u.Username, "has_emby": u.EmbyID != "", "whitelist_until": u.WhitelistUntil, "protected": store.ShopPurchaseProtected(u), "eligible_service_products": a.store().ShopEligibleProductIDs(u.UID), "items": items, "page": page, "total": len(orders), "has_next": end < len(orders)})
 }
 func shopPage(r *http.Request, total int) (page, start, end int) {
 	page, _ = strconv.Atoi(r.URL.Query().Get("page"))

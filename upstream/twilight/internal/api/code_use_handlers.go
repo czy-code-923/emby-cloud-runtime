@@ -195,7 +195,7 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 				u.PendingEmbyDays = &days
 			case 3:
 				if paidWhitelist {
-					if u.Role == store.RoleAdmin || u.ExpiredAt < 0 || (u.Role == store.RoleWhitelist && u.WhitelistUntil == 0) {
+					if store.ShopPurchaseProtected(*u) {
 						return store.ErrConflict
 					}
 					if u.Role != store.RoleAdmin {

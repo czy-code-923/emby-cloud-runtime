@@ -138,6 +138,7 @@ func TestJianweiPlaybackRouteAdminDiscoversLibrariesAndDraftEntries(t *testing.T
 	}))
 	defer native.Close()
 	a.cfg().EmbyURL = native.URL
+	a.cfg().EmbyToken = "controller-fixture"
 	services := a.store().Services().Items
 	services[0].Lines = []string{"https://music.test"}
 	if e := a.store().SaveServices(services, 0); e != nil {

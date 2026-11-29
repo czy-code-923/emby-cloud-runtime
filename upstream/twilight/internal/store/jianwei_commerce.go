@@ -26,6 +26,12 @@ func ValidShopProductDays(p ShopProduct) bool {
 	return p.Days >= 1 && p.Days <= 3650 || p.ServiceID == "" && p.Kind == 3 && p.Days == -1
 }
 
+// An identity-only Telegram profile uses ExpiredAt=-1 without owning any media
+// entitlement. It must still be able to buy its first whitelist registration.
+func ShopPurchaseProtected(u User) bool {
+	return u.Role == RoleAdmin || u.Role == RoleWhitelist && u.WhitelistUntil == 0 || u.ExpiredAt < 0 && (u.EmbyID != "" || u.PendingEmby)
+}
+
 type ShopSettings struct {
 	Channels         []PaymentChannel `json:"channels,omitempty"`
 	DefaultChannel   string           `json:"default_channel,omitempty"`
@@ -238,7 +244,7 @@ func (s *Store) CreateShopOrder(uid int64, id, productID, requestKey string, rev
 				return ErrInvalid
 			}
 		} else {
-			if product.Kind == 3 && (u.Role == RoleAdmin || u.ExpiredAt < 0 || u.Role == RoleWhitelist && u.WhitelistUntil == 0) {
+			if product.Kind == 3 && ShopPurchaseProtected(u) {
 				return ErrInvalid
 			}
 			if product.Kind == 1 && (u.EmbyID != "" || u.PendingEmby || u.EmbyGrantLocked) {
@@ -384,7 +390,7 @@ func (s *Store) ConfirmShopPayment(id string, revision, admin, received, paidAt 
 		o.CheckedBy = admin
 		o.AdminNote = note
 		ready := ok && u.Active && u.TelegramID > 0
-		if o.Product.ServiceID == "" && o.Product.Kind == 3 && (u.Role == RoleAdmin || u.ExpiredAt < 0 || u.Role == RoleWhitelist && u.WhitelistUntil == 0) {
+		if o.Product.ServiceID == "" && o.Product.Kind == 3 && ShopPurchaseProtected(u) {
 			ready = false
 		}
 		if o.Product.ServiceID == "" && o.Product.Kind == 2 && (u.Role == RoleAdmin || u.ExpiredAt < 0) {
