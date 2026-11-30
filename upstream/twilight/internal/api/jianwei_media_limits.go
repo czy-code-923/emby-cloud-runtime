@@ -470,7 +470,7 @@ func (a *App) handleMemberReleaseDevice(w http.ResponseWriter, r *http.Request, 
 			if asString(session["UserId"]) == u.EmbyID && asString(session["DeviceId"]) == id {
 				sid := asString(session["Id"])
 				if memberItemID.MatchString(sid) {
-					_ = a.embyPost(r.Context(), "/Sessions/"+sid+"/Playing/Stop", map[string]any{}, nil)
+					_ = a.embyPost(r.Context(), "/Sessions/"+sid+"/Playing/Stop", map[string]any{"Command": "Stop"}, nil)
 				}
 			}
 		}

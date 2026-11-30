@@ -103,9 +103,17 @@ func TestJianweiDeviceRegistryOnlyCurrentPlayingAndBoundToken(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	stopCommand := ""
 	native := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `[{"UserId":"viewer","DeviceId":"fresh","LastActivityDate":%q,"NowPlayingItem":{"Id":"8"}},{"UserId":"viewer","DeviceId":"revoked","LastActivityDate":%q,"NowPlayingItem":{"Id":"8"}},{"UserId":"viewer","DeviceId":"stale","LastActivityDate":%q,"NowPlayingItem":{"Id":"8"}},{"UserId":"other","DeviceId":"foreign","LastActivityDate":%q,"NowPlayingItem":{"Id":"8"}}]`, now.Format(time.RFC3339), now.Format(time.RFC3339), now.Add(-5*time.Minute).Format(time.RFC3339), now.Format(time.RFC3339))
+		if strings.HasSuffix(r.URL.Path, "/Playing/Stop") {
+			var body map[string]any
+			json.NewDecoder(r.Body).Decode(&body)
+			stopCommand = asString(body["Command"])
+			w.WriteHeader(204)
+			return
+		}
+		fmt.Fprintf(w, `[{"Id":"fresh-session","UserId":"viewer","DeviceId":"fresh","LastActivityDate":%q,"NowPlayingItem":{"Id":"8"}},{"UserId":"viewer","DeviceId":"revoked","LastActivityDate":%q,"NowPlayingItem":{"Id":"8"}},{"UserId":"viewer","DeviceId":"stale","LastActivityDate":%q,"NowPlayingItem":{"Id":"8"}},{"UserId":"other","DeviceId":"foreign","LastActivityDate":%q,"NowPlayingItem":{"Id":"8"}}]`, now.Format(time.RFC3339), now.Format(time.RFC3339), now.Add(-5*time.Minute).Format(time.RFC3339), now.Format(time.RFC3339))
 	}))
 	defer native.Close()
 	a.cfg().EmbyURL = native.URL
@@ -133,8 +141,18 @@ func TestJianweiDeviceRegistryOnlyCurrentPlayingAndBoundToken(t *testing.T) {
 	if w.Code != 403 {
 		t.Fatal("token device spoof accepted", w.Code)
 	}
-	if e = a.store().RemoveMediaDevice(u.UID, "fresh"); e != nil {
+	if e = a.store().ClaimMediaDevice(u.UID, "fresh", "phone", func(store.User) int { return 3 }); e != nil {
 		t.Fatal(e)
+	}
+	if good, _, _ := a.invokeMember(context.Background(), u, a.handleMemberSecurityCode, map[string]any{"new_code": "123456"}); !good {
+		t.Fatal("fixture security code")
+	}
+	u, _ = a.store().User(u.UID)
+	if good, message, _ := a.invokeMember(context.Background(), u, a.handleMemberReleaseDevice, map[string]any{"device_id": "fresh", "security_code": "123456"}); !good {
+		t.Fatal(message)
+	}
+	if stopCommand != "Stop" {
+		t.Fatal("release did not send native stop command", stopCommand)
 	}
 	if _, found := a.store().MediaClientLogin(hash); found {
 		t.Fatal("revocation left token usable")
