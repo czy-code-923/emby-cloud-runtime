@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useState,type FormEvent} from "react";
-import {LegacyPointsPlans} from "@/components/admin/legacy-points-plans";
+
 import {ServiceProductDrafts} from "@/components/admin/service-product-drafts";
 import {api} from "@/lib/api";
 import type {MemberService} from "@/lib/member-services";
@@ -19,11 +19,11 @@ export default function CommerceAdmin(){
  const load=useCallback(async(signal?:AbortSignal)=>{const r=await api.adminShop(page,signal);if(!r.success||!r.data)throw new Error(r.message);return {...r.data,settings:{...r.data.settings,products:r.data.settings.products??[]},orders:r.data.orders??[]}},[page]);
  const {data,error,isLoading,execute}=useAsyncResource(load,{throwOnError:false});
  async function save(task:()=>Promise<{success:boolean;message?:string}>){if(busy)return;setBusy(true);setNotice("");try{const r=await task();if(!r.success)throw new Error(r.message);setNotice(r.message||t("commerce.saved"));setEditing(null);setSelected(null);await execute({throwOnError:false})}catch(e){setNotice(e instanceof Error?e.message:t("commerce.failed"))}finally{setBusy(false)}}
- async function saveLegacy(settings:ShopSettings){if(busy)throw new Error(t("ops.failed"));setBusy(true);setNotice("");try{const r=await api.saveShop(settings);if(!r.success)throw new Error(r.message);setNotice(r.message);await execute({throwOnError:false})}catch(e){setNotice(e instanceof Error?e.message:t("ops.failed"));throw e}finally{setBusy(false)}}
+
  return <div className="space-y-6"><header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-medium">{t("commerce.adminTitle")}</h1><p className="mt-2 text-sm text-muted-foreground">{t("v8.adminShopHelp")}</p></div><Button variant="outline" disabled={busy||isLoading} onClick={()=>void execute({throwOnError:false})}>{t("commerce.refresh")}</Button></header>
  {(error||notice)&&<p role="status" className="rounded-xl border p-4 text-sm">{notice||error}</p>}
  {data&&<section className="rounded-2xl border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-medium">{t("commerce.catalog")}</h2><p className="mt-1 text-sm text-muted-foreground">{data.settings.enabled?t("commerce.open"):t("commerce.closed")} · {t("v8.activeProducts")} {data.settings.products.filter(p=>p.enabled).length} / {data.settings.products.length}</p></div><Button disabled={busy||!!selected} onClick={()=>setEditing(structuredClone(data.settings))}>{t("commerce.configure")}</Button></div></section>}
- {data&&<LegacyPointsPlans settings={data.settings} busy={busy||!!editing} onSave={saveLegacy}/>}
+ <p className="rounded-xl border bg-muted/30 p-4 text-sm text-muted-foreground">{t("v17.unifiedShop")}</p>
  {editing&&<CatalogEditor services={data?.services||[]} settings={editing} busy={busy} onCancel={()=>setEditing(null)} onSave={async(s)=>{setBusy(true);try{const r=await api.saveShop(s);if(!r.success)throw new Error(r.message);setNotice(r.message);setEditing(null);await execute({throwOnError:false})}finally{setBusy(false)}}}/>}
  {selected&&<OrderReview key={selected.id} order={selected} busy={busy} onCancel={()=>setSelected(null)} onSave={p=>save(()=>api.reviewShop(selected.id,p))}/>}
  <section className="rounded-2xl border bg-card p-4"><h2 className="mb-4 font-medium">{t("commerce.orders")} · {data?.total??0}</h2><AdminTable<ShopOrder> rows={data?.orders||[]} rowKey={o=>o.id} empty={<p className="p-4 text-muted-foreground">{isLoading?t("common.loading"):t("commerce.empty")}</p>} columns={[

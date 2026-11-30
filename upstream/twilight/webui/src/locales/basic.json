@@ -4310,5 +4310,23 @@
     "batchSuccess": "批量身份调整已完成",
     "batchFailed": "部分用户未处理，请检查结果后再试",
     "batchPartial": "已更新 {updated} 人，跳过 {skipped} 人，失败 {failed} 人；待同步 {pending} 人。"
+  },
+  "v17": {
+    "unifiedShop": "Cash and points share the product catalog below. Configure identity, registration or renewal, duration, prices and independent channel switches here. Historical orders and cards are preserved.",
+    "identityCatalogHelp": "Manage library scope, playback routes and card entry points here. Prices and cash/points listings are managed in Shop & Orders.",
+    "scopedGenerate": "Music, books, independent identity and whitelist cards",
+    "chooseIdentity": "Choose identity",
+    "allIdentities": "All identities",
+    "adminBuiltin": "Built-in administrators can view all playback routes and libraries. The native owner retains private management access.",
+    "whiteBuiltin": "Built-in whitelist members can view all routes and libraries while valid. Remaining identities apply after expiry.",
+    "normalBuiltin": "Built-in ordinary membership uses the libraries selected for ordinary routes and can coexist with independent identities.",
+    "searchUsers": "Search Emby, account, Telegram, email or UID",
+    "retentionIntro": "Review window choices, available points and confirmed viewing. Search an account before adjusting its retention method.",
+    "retentionRules": "A spends authorized sign-in points. B requires 30 confirmed viewing minutes within the window. Members choose once per window and cannot withdraw. Paid and whitelist entitlements remain valid until expiry.",
+    "retentionAdjust": "Administrators can adjust A/B or unlock the selected member window. Product prices, other identities and viewing history remain unchanged. A reason and administrator password are required.",
+    "retentionListHelp": "Finite ordinary Emby members only. Administrators, effective whitelist and permanent memberships require no retention. Only server-confirmed viewing is counted.",
+    "windowLocked": "A method is locked for this window and cannot be withdrawn by the member.",
+    "noUsers": "No matching members.",
+    "userManagement": "User management"
   }
 }

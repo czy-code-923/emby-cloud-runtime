@@ -2722,10 +2722,11 @@ class ApiClient {
     });
   }
 
-  async getRegcodes(page = 1, params: { type?: string; status?: string; source?: string; search?: string; sort?: string; order?: string; per_page?: number } = {}, signal?: AbortSignal) {
+  async getRegcodes(page = 1, params: { service_id?:string; type?: string; status?: string; source?: string; search?: string; sort?: string; order?: string; per_page?: number } = {}, signal?: AbortSignal) {
     const query = new URLSearchParams({ page: String(page) });
     if (params.type && params.type !== "all") query.set("type", params.type);
     if (params.status && params.status !== "all") query.set("status", params.status);
+    if (params.service_id && params.service_id !== "all") query.set("service_id",params.service_id);
     if (params.source && params.source !== "all") query.set("source", params.source);
     if (params.search) query.set("search", params.search);
     if (params.sort) query.set("sort", params.sort);
@@ -2782,12 +2783,13 @@ class ApiClient {
   // 在服务端解析目标码，exclude_codes 扣除用户取消勾选的码。filter 口径与
   // 列表接口保持一致，避免把筛选外的码卷入批量删除。
   async batchDeleteRegcodesByFilter(
-    filter: { type?: string; status?: string; source?: string; search?: string },
+    filter: { service_id?:string; type?: string; status?: string; source?: string; search?: string },
     excludeCodes: string[] = []
   ) {
     const normalized: Record<string, string> = {};
     if (filter.type && filter.type !== "all") normalized.type = filter.type;
     if (filter.status && filter.status !== "all") normalized.status = filter.status;
+    if (filter.service_id && filter.service_id !== "all") normalized.service_id=filter.service_id;
     if (filter.source && filter.source !== "all") normalized.source = filter.source;
     if (filter.search) normalized.search = filter.search;
     return this.request<{
@@ -3362,7 +3364,7 @@ class ApiClient {
   async createServiceCodes<T>(body:Record<string,unknown>){return this.request<T>("/admin/member-services/codes",{method:"POST",headers:{"X-Twilight-Client":"webui","X-Twilight-Intent":"member-services"},body:JSON.stringify(body)},{apiVersion:"v2",cacheRead:false,dedupe:false});}
   async myMemberServices<T>(signal?:AbortSignal){return this.request<T>("/miniapp/member-services",{signal},{apiVersion:"v2",cacheRead:false,dedupe:false});}
   async adminRetentionMode(uid:number,mode:string,note:string,password:string){return this.request(`/admin/retention/members/${uid}`,{method:"PUT",headers:{"X-Twilight-Intent":"retention-admin","X-Twilight-Client":"webui"},body:JSON.stringify({mode,note,password})},{apiVersion:"v2",cacheRead:false,dedupe:false});}
-  async adminRetention<T>(signal?:AbortSignal){return this.request<T>("/admin/retention",{signal,cache:"no-store"},{apiVersion:"v2",cacheRead:false,dedupe:false});}
+  async adminRetention<T>(signal?:AbortSignal,search="",page=1){return this.request<T>(`/admin/retention?search=${encodeURIComponent(search)}&page=${page}&page_size=24`,{signal,cache:"no-store"},{apiVersion:"v2",cacheRead:false,dedupe:false});}
   async adminRetentionEnabled(enabled:boolean,revision:number,password:string){return this.request("/admin/retention",{method:"PUT",headers:{"X-Twilight-Intent":"retention-admin"},body:JSON.stringify({enabled,revision,password})},{apiVersion:"v2",cacheRead:false,dedupe:false});}
   async shopOrders(page=1,signal?:AbortSignal){return this.request<ShopOrders>(`/commerce/orders?page=${page}`,{signal,cache:"no-store"},{apiVersion:"v2",cacheRead:false,dedupe:false});}
   async shopLogin(code:string){return this.request("/commerce/login",{method:"POST",headers:{"X-Twilight-Client":"webui","X-Twilight-Intent":"shop-action"},body:JSON.stringify({code})},{apiVersion:"v2",cacheRead:false,dedupe:false});}

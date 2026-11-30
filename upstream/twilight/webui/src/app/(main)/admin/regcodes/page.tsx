@@ -46,6 +46,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {ScopedCodeGenerator} from "@/components/admin/scoped-code-generator";
+import type {MemberServices} from "@/lib/member-services";
 import { useToast } from "@/hooks/use-toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useAsyncResource } from "@/hooks/use-async-resource";
@@ -78,7 +80,10 @@ export default function AdminRegcodesPage() {
   const [togglingCode, setTogglingCode] = useState<string | null>(null);
   const [filterType, setFilterType] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
-  const [filterSource, setFilterSource] = useState("admin");
+  const [filterSource, setFilterSource] = useState("all");
+  const [identityFilter,setIdentityFilter]=useState("all");
+  const serviceLoad=useCallback(async(signal?:AbortSignal)=>{const r=await api.memberServices<MemberServices>(signal);if(!r.success||!r.data)throw new Error(r.message);return r.data},[]);
+  const serviceState=useAsyncResource(serviceLoad,{throwOnError:false});
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("created_time");
@@ -128,7 +133,7 @@ export default function AdminRegcodesPage() {
   const formatRegcodeDays = (days: number) => (days < 0 ? t("adminRegcodes.permanent") : t("adminRegcodes.daysValue", { days: days || 30 }));
 
   const loadRegcodesResource = useCallback(async (signal?: AbortSignal) => {
-    const res = await api.getRegcodes(page, { type: filterType, status: filterStatus, source: filterSource, search, sort, order, per_page: perPage }, signal);
+    const res = await api.getRegcodes(page, { service_id:identityFilter, type: filterType, status: filterStatus, source: filterSource, search, sort, order, per_page: perPage }, signal);
     if (res.success && res.data) {
       const regcodesList = Array.isArray(res.data.regcodes)
         ? res.data.regcodes
@@ -148,7 +153,7 @@ export default function AdminRegcodesPage() {
       setTotal(0);
     }
     return true;
-  }, [page, perPage, filterType, filterStatus, filterSource, search, sort, order]);
+  }, [page, perPage, identityFilter, filterType, filterStatus, filterSource, search, sort, order]);
 
   const {
     isLoading,
@@ -171,7 +176,7 @@ export default function AdminRegcodesPage() {
     setSelectionScope("manual");
     setExcludedCodes(new Set());
     setSelectedCodes(new Set());
-  }, [filterType, filterStatus, filterSource, search]);
+  }, [identityFilter, filterType, filterStatus, filterSource, search]);
 
   // 监听 Tab 切换，重置数据
   useEffect(() => {
@@ -296,7 +301,7 @@ export default function AdminRegcodesPage() {
       setIsBatchDeleting(true);
       try {
         const res = await api.batchDeleteRegcodesByFilter(
-          { type: filterType, status: filterStatus, source: filterSource, search },
+          { service_id:identityFilter, type: filterType, status: filterStatus, source: filterSource, search },
           Array.from(excludedCodes)
         );
         if (res.success && res.data) {
@@ -1374,8 +1379,10 @@ export default function AdminRegcodesPage() {
         </div>
       </div>
 
+      <ScopedCodeGenerator onCreated={()=>void loadRegcodes()}/>
       <Card>
         <CardContent className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+          <select aria-label={t("v14.identity")} className="h-10 rounded-md border bg-background px-3 text-sm" value={identityFilter} onChange={e=>{setIdentityFilter(e.target.value);setPage(1)}}><option value="all">{t("v17.allIdentities")}</option><option value="normal">{t("v10.mainMovies")}</option><option value="whitelist">{t("v14.whitelistIdentity")}</option>{serviceState.data?.items.map(v=><option value={v.id} key={v.id}>{v.title||v.name}</option>)}</select>
           <Input
             placeholder={t("adminRegcodes.searchRegcodePlaceholder")}
             value={searchInput}

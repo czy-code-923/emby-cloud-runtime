@@ -2101,7 +2101,7 @@ export default function AdminUsersPage() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="搜索用户名、邮箱、UID 或 Telegram ID..."
+                placeholder={t("v17.searchUsers")}
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
