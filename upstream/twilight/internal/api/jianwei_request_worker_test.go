@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/prejudice-studio/twilight/internal/security"
 	"github.com/prejudice-studio/twilight/internal/store"
 )
 
@@ -135,5 +137,48 @@ func TestJianweiMediaTrackingBackupRejectsUnboundedEvents(t *testing.T) {
 	state.MediaRequests[1] = store.MediaRequest{Tracking: store.MediaRequestTracking{Events: make([]store.MediaRequestEvent, 21)}}
 	if store.ValidateMediaRequestTrackingBackup(&state) == nil {
 		t.Fatal("unbounded history imported")
+	}
+}
+
+func TestJianweiMediaWorkerRenewalRequiresOwnerPassword(t *testing.T) {
+	a := newTestApp(t)
+	hash, _ := security.HashPassword("fixture-renew-password")
+	u, err := a.store().CreateUser(store.User{Username: "worker-renew-admin", PasswordHash: hash, Role: store.RoleAdmin, Active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := a.store().CreateAPIKey(store.APIKey{UID: u.UID, Name: "renewal fixture", Hash: hashAPIKey("renew-fixture"), Permissions: []string{apiKeyPermissionMediaSync}, ExpiredAt: time.Now().Add(time.Hour).Unix()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(method, path, password string) *httptest.ResponseRecorder {
+		raw, _ := json.Marshal(map[string]string{"password": password})
+		r := httptest.NewRequest(method, path, bytes.NewReader(raw))
+		r.Header.Set("X-API-Key", "renew-fixture")
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		a.ServeHTTP(w, r)
+		return w
+	}
+	path := "/api/v2/integrations/media-worker/renew"
+	if w := call("POST", path, "wrong"); w.Code != 403 {
+		t.Fatal("renewed without password", w.Code)
+	}
+	if w := call("POST", path, "fixture-renew-password"); w.Code != 200 || bytes.Contains(w.Body.Bytes(), []byte("renew-fixture")) {
+		t.Fatal("renewal failed or leaked secret", w.Code, w.Body)
+	}
+	got := a.store().ListAPIKeys(u.UID)[0]
+	if got.ID != key.ID || got.Hash != key.Hash || len(got.Permissions) != 1 || got.Permissions[0] != apiKeyPermissionMediaSync || got.ExpiredAt < time.Now().Add(89*24*time.Hour).Unix() || got.ExpiredAt > time.Now().Add(90*24*time.Hour+time.Minute).Unix() {
+		t.Fatal("renewal changed scope or exceeded lifetime")
+	}
+	if w := call("GET", "/api/v2/integrations/media-worker", ""); w.Code != 200 {
+		t.Fatal(w.Code, w.Body)
+	}
+	_, err = a.store().UpdateAPIKey(u.UID, key.ID, func(k *store.APIKey) error { k.Enabled = false; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := call("POST", path, "fixture-renew-password"); w.Code < 400 {
+		t.Fatal("revoked key renewed")
 	}
 }

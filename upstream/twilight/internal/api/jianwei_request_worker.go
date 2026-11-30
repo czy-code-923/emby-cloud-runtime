@@ -49,7 +49,7 @@ func (a *App) handleMediaWorkerQueue(w http.ResponseWriter, r *http.Request, _ P
 		if request.Status == store.MediaRequestStatusUnhandled {
 			continue
 		}
-		items = append(items, map[string]any{"require_key": request.RequireKey, "revision": request.Revision, "title": request.Title, "source": request.Source, "media_id": request.MediaID, "media_type": request.MediaType, "season": request.Season, "year": request.Year, "note": request.Note, "metadata_confirmed": request.MediaID < 1_000_000_000_000 && !boolish(request.MediaInfo["manual_title_only"]), "tracking": request.Tracking})
+		items = append(items, mediaWorkerRequestDTO(request))
 	}
 	_ = a.store().TouchMediaWorker(time.Now().Unix())
 	ok(w, "OK", map[string]any{"protocol": 1, "items": items, "page": result.Page, "has_next": result.HasNext})
@@ -88,11 +88,14 @@ func (a *App) handleMediaWorkerEvent(w http.ResponseWriter, r *http.Request, p P
 			fail(w, 400, "完成事件必须提供已入库的Emby媒体ID")
 			return
 		}
-		var item map[string]any
-		if a.embyGet(r.Context(), "/Items/"+urlPathEscape(event.MediaItemID), &item) != nil || asString(item["Id"]) != event.MediaItemID {
+		var result struct {
+			Items []map[string]any `json:"Items"`
+		}
+		if a.embyGet(r.Context(), "/Items?Ids="+urlPathEscape(event.MediaItemID)+"&Fields=ProviderIds&Limit=1", &result) != nil || len(result.Items) != 1 || asString(result.Items[0]["Id"]) != event.MediaItemID {
 			fail(w, 409, "尚未在Emby核实到入库媒体，不能标记完成")
 			return
 		}
+		item := result.Items[0]
 		kind := asString(item["Type"])
 		if kind != "Movie" && kind != "Series" && kind != "Episode" {
 			fail(w, 409, "入库对象不是电影或剧集")
@@ -122,6 +125,24 @@ func (a *App) handleMediaWorkerEvent(w http.ResponseWriter, r *http.Request, p P
 	ok(w, "进度已同步", map[string]any{"require_key": updated.RequireKey, "revision": updated.Revision, "status": updated.Status, "tracking": mediaRequestTrackingDTO(updated.Tracking)})
 }
 
+func mediaWorkerRequestDTO(request store.MediaRequest) map[string]any {
+	return map[string]any{"require_key": request.RequireKey, "revision": request.Revision, "status": request.Status, "requester_id": hashAPIKey("media-requester:" + strconv.FormatInt(request.UID, 10)), "title": request.Title, "source": request.Source, "media_id": request.MediaID, "media_type": request.MediaType, "season": request.Season, "year": request.Year, "note": request.Note, "metadata_confirmed": request.MediaID < 1_000_000_000_000 && !boolish(request.MediaInfo["manual_title_only"]), "tracking": request.Tracking}
+}
+
+// A disappeared queue entry is not proof of cancellation. Workers reconcile the
+// authoritative state through this scoped read before stopping their own job.
+func (a *App) handleMediaWorkerRequest(w http.ResponseWriter, r *http.Request, p Params) {
+	if !a.mediaWorkerAuthorized(w, r) {
+		return
+	}
+	request, found := a.store().FindMediaRequestByKey(p["require_key"])
+	if !found {
+		fail(w, 404, "求片不存在")
+		return
+	}
+	ok(w, "OK", map[string]any{"item": mediaWorkerRequestDTO(request)})
+}
+
 func (a *App) handleAdminMediaWorker(w http.ResponseWriter, r *http.Request, _ Params) {
 	last := a.store().MediaWorkerHealth()
 	ok(w, "OK", map[string]any{"protocol": 1, "last_seen": last, "connected": last > 0 && time.Now().Unix()-last < 120, "enabled": a.cfg().MediaRequestEnabled, "scope": apiKeyPermissionMediaSync, "queue_path": "/api/v2/integrations/media-requests", "event_path": "/api/v2/integrations/media-requests/{require_key}/events", "public": false})
@@ -145,6 +166,40 @@ func (a *App) handleAdminMediaWorkerKey(w http.ResponseWriter, r *http.Request, 
 	}
 	a.audit(r, "media_worker_key_created", "security", key.UID, map[string]any{"key_id": key.ID})
 	ok(w, "此密钥只显示一次，请安全保存；仅允许求片队列与进度接口，90天后过期", publicAPIKey(key, plain))
+}
+
+func (a *App) handleMediaWorkerInfo(w http.ResponseWriter, r *http.Request, _ Params) {
+	if !a.mediaWorkerAuthorized(w, r) {
+		return
+	}
+	key := current(r).APIKey
+	ok(w, "OK", map[string]any{"id": key.ID, "expires_at": key.ExpiredAt, "permissions": key.Permissions, "renewal_requires_password": true})
+}
+
+// Renewal is an explicit administrator operation. A stolen worker token alone
+// cannot extend its lifetime or acquire account/playback permissions.
+func (a *App) handleMediaWorkerRenew(w http.ResponseWriter, r *http.Request, _ Params) {
+	if !a.mediaWorkerAuthorized(w, r) {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	if !a.twoFactorPassword(w, r, decodeMap(r)) {
+		return
+	}
+	principal := current(r)
+	now := time.Now()
+	key, err := a.store().UpdateAPIKey(principal.User.UID, principal.APIKey.ID, func(k *store.APIKey) error {
+		if !k.Enabled || k.ExpiredAt <= now.Unix() || len(k.Permissions) != 1 || k.Permissions[0] != apiKeyPermissionMediaSync || k.AllowQuery {
+			return store.ErrInvalid
+		}
+		k.ExpiredAt = now.Add(90 * 24 * time.Hour).Unix()
+		return nil
+	})
+	if statusFromError(w, err) {
+		return
+	}
+	a.audit(r, "media_worker_key_renewed", "security", key.UID, map[string]any{"key_id": key.ID, "expired_at": key.ExpiredAt})
+	ok(w, "专用密钥已续期90天，权限保持media:sync", map[string]any{"expires_at": key.ExpiredAt, "permissions": key.Permissions})
 }
 
 func (a *App) runMediaRequestNotices(ctx context.Context) {

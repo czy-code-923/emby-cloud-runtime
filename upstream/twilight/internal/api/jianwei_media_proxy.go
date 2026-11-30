@@ -157,6 +157,9 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 			return
 		}
 	}
+	if p.UID > 0 && a.tryMediaResolver(w, r, uri, proxyUser.EmbyID) {
+		return
+	}
 	endpoint, e := a.validatedEmbyEndpoint("")
 	if e != nil {
 		fail(w, 503, "媒体服务不可用")

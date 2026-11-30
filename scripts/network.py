@@ -305,7 +305,7 @@ class Network:
 
     @staticmethod
     def render_ingress(sites):
-        config="{\n admin 127.0.0.1:20191\n auto_https off\n}\n"
+        config="{\n admin 127.0.0.1:20191\n auto_https off\n}\nimport /etc/letsencrypt/companions/*.caddy\n"
         for profile,site in sites.items():
             if not site:continue
             domain=validate_domain(site['domain'])

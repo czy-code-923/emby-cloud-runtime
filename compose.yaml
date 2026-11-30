@@ -43,6 +43,8 @@ services:
       TWILIGHT_POSTGRES_SSLMODE: disable
       TWILIGHT_TWO_FACTOR_KEY: ${TWILIGHT_TWO_FACTOR_KEY:?Generate local secrets first}
       TWILIGHT_BOT_INTERNAL_SECRET: ${BOT_INTERNAL_SECRET:?Generate local secrets first}
+      JW_MEDIA_RESOLVER_URL: ${JW_MEDIA_RESOLVER_URL:-}
+      JW_MEDIA_RESOLVER_SECRET: ${JW_MEDIA_RESOLVER_SECRET:-}
     volumes:
       - ./runtime/twilight:/var/lib/twilight
       - /run/emby-cloud-updater:/run/emby-cloud-updater:ro
