@@ -99,7 +99,7 @@ func TestJianweiNativeLibraryGuidAndSharedLineUserData(t *testing.T) {
 func TestJianweiDeviceRegistryOnlyCurrentPlayingAndBoundToken(t *testing.T) {
 	a := newTestApp(t)
 	now := time.Now()
-	u, e := a.store().CreateUser(store.User{Username: "registry-viewer", EmbyID: "viewer", Active: true, Role: store.RoleNormal, ExpiredAt: now.Add(time.Hour).Unix(), MediaRevokedDevices: []string{"revoked"}})
+	u, e := a.store().CreateUser(store.User{Username: "registry-viewer", TelegramID: 903171, EmbyID: "viewer", Active: true, Role: store.RoleNormal, ExpiredAt: now.Add(time.Hour).Unix(), MediaRevokedDevices: []string{"revoked"}})
 	if e != nil {
 		t.Fatal(e)
 	}
