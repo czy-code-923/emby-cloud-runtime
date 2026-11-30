@@ -51,6 +51,7 @@ func TestJianweiNativeLibraryGuidAndSharedLineUserData(t *testing.T) {
 	defer native.Close()
 	a.cfg().EmbyURL = native.URL
 	a.cfg().EmbyToken = "admin-fixture"
+	a.cfg().EmbyPublicURL = "https://one.test"
 	a.cfg().BotInternalSecret = strings.Repeat("repair-scope", 3)
 	u, e := a.store().CreateUser(store.User{Username: "guid-viewer", EmbyID: "viewer", Active: true, Role: store.RoleNormal, ExpiredAt: time.Now().Add(time.Hour).Unix()})
 	if e != nil {
@@ -108,6 +109,7 @@ func TestJianweiDeviceRegistryOnlyCurrentPlayingAndBoundToken(t *testing.T) {
 	}))
 	defer native.Close()
 	a.cfg().EmbyURL = native.URL
+	a.cfg().EmbyToken = "registry-fixture"
 	ok, _, data := a.invokeMember(context.Background(), u, a.handleMemberDeviceRegistry, nil)
 	if !ok {
 		t.Fatal(data)
