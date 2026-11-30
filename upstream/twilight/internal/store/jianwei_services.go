@@ -282,6 +282,9 @@ func (s *Store) ServicePointsProduct(u User, sku string, now int64) (ShopProduct
 	return s.servicePointsProductLocked(u, sku, now)
 }
 func (s *Store) servicePointsProductLocked(u User, sku string, now int64) (ShopProduct, int, error) {
+	if s.state.Shop.CatalogUnified {
+		return ShopProduct{}, 0, ErrInvalid
+	}
 	id := strings.TrimPrefix(sku, "svc-")
 	v, ok := s.serviceLocked(id)
 	if !ok || sku == id || !v.Enabled || !v.PointsEnabled || v.Points <= 0 || !u.Active || u.RebindingInProgress || u.EmbyDisabled && !u.EmbyAutoDisabled || FullMediaAccess(u, now) {

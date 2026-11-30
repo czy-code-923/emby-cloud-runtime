@@ -513,6 +513,16 @@ func (s *Store) CreatePointsOrderWithCapacity(uid int64, id, sku, requestKey, co
 		product := ShopProduct{ID: "points-" + sku, Name: map[string]string{"month": "积分月卡", "quarter": "积分季卡", "year": "积分年卡"}[sku], Kind: 2, Days: int(seconds / 86400), Stock: -1, Enabled: true}
 		isCatalog := strings.HasPrefix(sku, "catalog-")
 		isService := strings.HasPrefix(sku, "svc-")
+		resolvedSKU := sku
+		if s.state.Shop.CatalogUnified {
+			if id := s.state.Shop.LegacyAliases[sku]; id != "" {
+				resolvedSKU = "catalog-" + id
+				isCatalog = true
+			}
+			if isService {
+				return ErrInvalid
+			}
+		}
 		legacy, legacyFound := s.legacyPointsPlanLocked(sku)
 		if !isCatalog && !isService && legacyFound {
 			cost, product.Name, product.Days = legacy.Points, legacy.Name, legacy.Days
@@ -529,9 +539,12 @@ func (s *Store) CreatePointsOrderWithCapacity(uid int64, id, sku, requestKey, co
 		}
 		if isCatalog {
 			var err error
-			product, cost, err = s.catalogPointsProductLocked(u, sku, now)
+			product, cost, err = s.catalogPointsProductLocked(u, resolvedSKU, now)
 			if err != nil {
 				return err
+			}
+			if resolvedSKU != sku {
+				product.ID = "points-" + sku
 			}
 			if u.EmbyID == "" && !u.PendingEmby && limit > 0 && s.embyOccupancyLocked(EmbyOccupancyOptions{ExcludeUID: uid, CountActiveUsers: countActive}) >= limit {
 				return ErrEmbyCapacityReached

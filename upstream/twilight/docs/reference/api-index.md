@@ -920,3 +920,9 @@ V2 用户端媒体资源（WebUI 媒体页使用）：
 ## 批量独立身份授权
 
 `POST /api/v2/admin/users/batch/identities` 仅限管理员，要求 WebUI CSRF intent `member-identities-batch`。请求包含 `confirm=BATCH_SERVICE_IDENTITIES`、`service_id`、`days`（1至3650天，0结束身份）、`revision`（GET `/api/v2/admin/member-services` 返回的 `grant_revision`）及 `uids` 或既有批量筛选选择。最多200人，不允许通过身份 ID 授予管理员或白名单；管理员、有效白名单和停用用户跳过。返回逐项 `updated`、`skipped`、`failed` 以及 `policy_sync_pending`。逐用户使用相同 Store 授权、容量与来源记录逻辑；遇授权版本变化停止余下操作，避免重复延长。其它身份和普通影视有效期不变。播放策略同步有总超时，待同步项可用既有 Emby 状态对账处理。保存会记录管理员审计。
+
+## v0.17 权限与目录
+
+`GET /api/v2/admin/regcodes` 和筛选批量处理增加 `service_id`：`all`、`normal`、`whitelist` 或真实独立身份ID；两者共用过滤规则。`GET /api/v2/admin/retention` 增加 `search`、`page`、`page_size`，返回 `total`、`has_next`，搜索与用户管理一致。
+
+`ShopSettings.catalog_unified` 和 `legacy_aliases` 为服务器维护的迁移标志和兼容别名，客户端不能修改；统一目录按商品的渠道开关展示积分，不再额外叠加旧套餐和身份简易积分商品。设备token绑定原登录设备，停用撤销许可；Mini App的device-registry仅返回当前正在播放及登记设备，online兼容字段不再包含闲置会话。详见根目录文档 `docs/v0.17-媒体权限与统一商品目录.md`。

@@ -115,13 +115,13 @@ func (a *App) memberPointsItems(u store.User) []map[string]any {
 	shop := a.store().ShopConfiguration()
 	base := u.EmbyID != "" && !u.MainMembershipMissing && u.Active && u.ExpiredAt >= 0 && !store.FullMediaAccess(u, time.Now().Unix()) && !store.ShopPurchaseProtected(u) && !u.RebindingInProgress && (!u.EmbyDisabled || u.EmbyAutoDisabled)
 	for _, plan := range shop.LegacyPointsPlans {
-		if !plan.Enabled {
+		if shop.CatalogUnified || !plan.Enabled {
 			continue
 		}
 		items = append(items, map[string]any{"id": plan.ID, "name": plan.Name, "points": plan.Points, "days": plan.Days, "kind": 2, "identity_title": "普通用户", "catalog_revision": shop.Revision, "can_purchase": base})
 	}
 	for _, v := range services {
-		if !v.Enabled || !v.PointsEnabled {
+		if shop.CatalogUnified || !v.Enabled || !v.PointsEnabled {
 			continue
 		}
 		_, _, e := a.store().ServicePointsProduct(u, "svc-"+v.ID, time.Now().Unix())

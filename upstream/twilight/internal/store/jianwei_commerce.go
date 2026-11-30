@@ -37,6 +37,8 @@ func ShopPurchaseProtected(u User) bool {
 }
 
 type ShopSettings struct {
+	CatalogUnified    bool               `json:"catalog_unified,omitempty"`
+	LegacyAliases     map[string]string  `json:"legacy_aliases,omitempty"`
 	LegacyPointsPlans []LegacyPointsPlan `json:"legacy_points_plans,omitempty"`
 	Channels          []PaymentChannel   `json:"channels,omitempty"`
 	DefaultChannel    string             `json:"default_channel,omitempty"`
@@ -182,6 +184,9 @@ func (s *Store) SaveShopConfiguration(settings ShopSettings, expected int64) err
 			}
 		}
 		settings.Revision = expected + 1
+		// Migration bookkeeping is server-owned, including for old clients.
+		settings.CatalogUnified = s.state.Shop.CatalogUnified
+		settings.LegacyAliases = s.state.Shop.LegacyAliases
 		if s.state.Shop.LegacyPointsPlans == nil && sameLegacyPointsPlans(settings.LegacyPointsPlans, s.legacyPointsPlansLocked()) {
 			settings.LegacyPointsPlans = nil
 		}

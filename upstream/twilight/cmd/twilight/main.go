@@ -395,6 +395,10 @@ func openStore(ctx context.Context, cfg config.Config) (*store.Store, error) {
 		return nil, err
 	}
 	st.ConfigurePostgres(cfg.PostgresMaxOpenConns, cfg.PostgresMaxIdleConns)
+	if err := st.UnifyCommerceCatalog(); err != nil {
+		_ = st.Close()
+		return nil, fmt.Errorf("unify commerce catalog: %w", err)
+	}
 	applyConfiguredAdmins(cfg, st)
 	return st, nil
 }

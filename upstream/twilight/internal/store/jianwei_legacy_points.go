@@ -42,6 +42,22 @@ func validLegacyPointsPlans(plans []LegacyPointsPlan) bool {
 }
 
 func (s *Store) legacyPointsPlansLocked() []LegacyPointsPlan {
+	if s.state.Shop.CatalogUnified {
+		plans := []LegacyPointsPlan{}
+		for _, id := range []string{"month", "quarter", "year"} {
+			plan := LegacyPointsPlan{ID: id, Name: id, Days: 30, Points: 1}
+			for _, p := range s.state.Shop.Products {
+				if p.ID == s.state.Shop.LegacyAliases[id] && p.ServiceID == "" && p.Kind == 2 {
+					plan.Name = p.Name
+					plan.Days = p.Days
+					plan.Points = max(1, p.PointsPrice)
+					plan.Enabled = p.PointsEnabled
+				}
+			}
+			plans = append(plans, plan)
+		}
+		return plans
+	}
 	if len(s.state.Shop.LegacyPointsPlans) > 0 {
 		return cloneSlice(s.state.Shop.LegacyPointsPlans)
 	}

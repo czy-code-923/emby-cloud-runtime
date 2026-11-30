@@ -21,6 +21,9 @@ func (s *Store) retentionSpecialPreviewLocked(u User, r RetentionMember, p reten
 	progress := s.retentionProgressLocked(r, now)
 	cost, days := retentionCard(p, action)
 	if action != "rescue" {
+		if s.state.Shop.CatalogUnified {
+			return RetentionQuote{}, retention.ErrUnavailable
+		}
 		plan, ok := s.legacyPointsPlanLocked(action)
 		if !ok || !plan.Enabled {
 			return RetentionQuote{}, retention.ErrUnavailable
@@ -90,6 +93,9 @@ func (s *Store) retentionSpecialConfirmLocked(u User, r RetentionMember, p reten
 			s.state.Retention.Watches[u.UID] = before
 		}
 	} else {
+		if s.state.Shop.CatalogUnified {
+			return retention.ErrStale
+		}
 		if !purchase {
 			return retention.ErrConsent
 		}

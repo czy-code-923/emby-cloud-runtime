@@ -188,16 +188,23 @@ func (a *App) handleMediaGatewayAccess(w http.ResponseWriter, r *http.Request, _
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	key := sha256.Sum256([]byte(a.cfg().EmbyURL + "\x00" + token))
+	login, known := a.store().MediaClientLogin(a.mediaTokenHash(token))
+	if !known {
+		fail(w, 401, "播放会话已失效，请重新登录")
+		return
+	}
+	if login.DeviceID != "" {
+		if device != "" && device != login.DeviceID {
+			fail(w, 403, "设备标识与登录会话不一致，请重新登录")
+			return
+		}
+		device = login.DeviceID
+	}
 	cache := &a.mediaIdentity
 	cache.mu.Lock()
 	entry := cache.items[key]
 	cache.mu.Unlock()
 	if time.Now().After(entry.until) {
-		login, known := a.store().MediaClientLogin(a.mediaTokenHash(token))
-		if !known {
-			fail(w, 401, "播放鉴权已更新，请退出播放器账号后重新登录一次")
-			return
-		}
 		endpoint, err := a.validatedEmbyEndpoint("/Sessions")
 		if err != nil {
 			fail(w, 503, "媒体服务暂不可用")
@@ -367,13 +374,17 @@ func (a *App) handleMemberDeviceRegistry(w http.ResponseWriter, r *http.Request,
 			if u.EmbyID == "" || asString(session["UserId"]) != u.EmbyID {
 				continue
 			}
+			device := asString(session["DeviceId"])
+			if mediaDeviceRevoked(u, device) || !memberSessionFresh(session, time.Now()) {
+				continue
+			}
 			_, watching := embySessionNowPlaying(session)
 			state, _ := session["PlayState"].(map[string]any)
 			paused, _ := state["IsPaused"].(bool)
 			if watching && !paused {
 				playing++
+				online = append(online, map[string]any{"device_id": device, "name": asString(session["DeviceName"]), "client": asString(session["Client"]), "client_version": asString(session["ApplicationVersion"]), "playing": true})
 			}
-			online = append(online, map[string]any{"device_id": asString(session["DeviceId"]), "name": asString(session["DeviceName"]), "client": asString(session["Client"]), "client_version": asString(session["ApplicationVersion"]), "playing": watching && !paused})
 		}
 	}
 	ok(w, "OK", map[string]any{"items": items, "online": online, "playing_streams": playing, "sessions_available": e == nil, "used_devices": len(items), "max_devices": devices, "max_streams": streams, "enabled": a.cfg().MediaLimitsEnabled})
@@ -464,8 +475,29 @@ func (a *App) handleMemberReleaseDevice(w http.ResponseWriter, r *http.Request, 
 			}
 		}
 	}
+	a.invalidateEmbySessionsSnapshot()
 	a.audit(r, "release_media_device", "user", u.UID, map[string]any{"device": id})
 	ok(w, "已禁止此设备访问并释放名额", nil)
+}
+
+func mediaDeviceRevoked(u store.User, device string) bool {
+	for _, id := range u.MediaRevokedDevices {
+		if id == device {
+			return true
+		}
+	}
+	return false
+}
+
+func memberSessionFresh(session map[string]any, now time.Time) bool {
+	// An idle stale NowPlayingItem is not evidence of current playback.
+	for _, key := range []string{"LastPlaybackCheckIn", "LastActivityDate"} {
+		if raw := asString(session[key]); raw != "" {
+			at, err := time.Parse(time.RFC3339Nano, raw)
+			return err == nil && now.Sub(at) >= -time.Minute && now.Sub(at) <= 90*time.Second
+		}
+	}
+	return false
 }
 
 func parseMediaLimit(payload map[string]any, key string) (*int, bool, error) {

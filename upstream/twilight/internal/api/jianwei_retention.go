@@ -8,6 +8,7 @@ import (
 	"github.com/prejudice-studio/twilight/internal/security"
 	"github.com/prejudice-studio/twilight/internal/store"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 )
@@ -131,18 +132,31 @@ func (a *App) handleAdminRetention(w http.ResponseWriter, r *http.Request, _ Par
 		return
 	}
 	items := []store.RetentionView{}
-	for _, u := range a.store().ListUsers() {
+	users := a.store().ListUsers()
+	sort.Slice(users, func(i, j int) bool { return users[i].UID < users[j].UID })
+	page, size := max(1, queryInt(r, "page", 1)), clamp(queryInt(r, "page_size", 24), 1, 100)
+	search := strings.TrimSpace(r.URL.Query().Get("search"))
+	if len(search) > 120 {
+		fail(w, 400, "搜索内容过长")
+		return
+	}
+	total := 0
+	for _, u := range users {
 		if u.EmbyID == "" || u.Role != store.RoleNormal || u.ExpiredAt < 0 {
 			continue
 		}
-		if len(items) >= 200 {
-			break
+		if !adminUserMatchesSearch(u, search) {
+			continue
+		}
+		total++
+		if total <= (page-1)*size || len(items) >= size {
+			continue
 		}
 		if v, err := a.store().RetentionView(u.UID, time.Now().Unix()); err == nil {
 			items = append(items, v)
 		}
 	}
-	ok(w, "OK", map[string]any{"policy": p, "members": items})
+	ok(w, "OK", map[string]any{"policy": p, "members": items, "total": total, "page": page, "page_size": size, "has_next": page*size < total})
 }
 
 func (a *App) runRetention(ctx context.Context) (map[string]any, []string, error) {
@@ -278,6 +292,10 @@ func retentionNativeText(v store.RetentionView) string {
 	return text
 }
 func (a *App) telegramRetention(ctx context.Context, c telegramCommandCtx) {
+	if len(c.Args) > 0 && (c.Args[0] == "month" || c.Args[0] == "quarter" || c.Args[0] == "year") && a.store().ShopConfiguration().CatalogUnified {
+		a.telegramPoints(ctx, telegramCommandCtx{FromID: c.FromID, ChatID: c.ChatID, Command: "/points"})
+		return
+	}
 	u, found := a.store().FindUserByTelegramID(c.FromID)
 	if !found || !u.Active {
 		_ = a.telegramSendMessage(ctx, c.ChatID, "请先 /start 建立账户")

@@ -83,6 +83,11 @@ func (s *Store) RemoveMediaDevice(uid int64, id string) error {
 			}
 		}
 		u.MediaDevices = items
+		for hash, login := range s.state.MediaClientLogins {
+			if login.EmbyID == u.EmbyID && login.DeviceID == id {
+				delete(s.state.MediaClientLogins, hash)
+			}
+		}
 		return nil
 	})
 	return err

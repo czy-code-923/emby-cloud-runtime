@@ -96,6 +96,10 @@ func (a *App) handleMediaClientLogin(w http.ResponseWriter, r *http.Request, _ P
 		fail(w, 403, "播放账号尚未绑定或已停用，请联系管理员")
 		return
 	}
+	if mediaDeviceRevoked(u, result.SessionInfo.DeviceID) {
+		fail(w, 403, "此设备已被停用，请联系管理员")
+		return
+	}
 	if e = a.store().RememberMediaClientLogin(a.mediaTokenHash(result.AccessToken), u.EmbyID, result.SessionInfo.DeviceID); e != nil {
 		fail(w, 503, "播放会话暂不可保存，请重试")
 		return

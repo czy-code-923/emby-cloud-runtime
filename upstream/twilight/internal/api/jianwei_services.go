@@ -244,7 +244,7 @@ func (a *App) handleMemberServices(w http.ResponseWriter, r *http.Request, _ Par
 		if access {
 			lines = v.Lines
 		}
-		pointsListed := v.Enabled && v.PointsEnabled
+		pointsListed := !a.store().ShopConfiguration().CatalogUnified && v.Enabled && v.PointsEnabled
 		for _, p := range products {
 			if v.Enabled && p.ServiceID == v.ID && p.PointsEnabled && (p.Kind == 1 && v.RegisterEnabled || p.Kind == 2 && v.RenewEnabled) {
 				pointsListed = true
@@ -326,12 +326,15 @@ func (a *App) applyServiceLibraryPolicy(ctx context.Context, u store.User, polic
 	ids := []string{}
 	for _, f := range folders {
 		id := asString(f["ItemId"])
+		// Emby exposes numeric ItemId for media requests but UserPolicy expects
+		// the folder Guid. Jellyfin/older servers omit Guid and keep ItemId.
+		policyID := firstNonEmpty(asString(f["Guid"]), id)
 		mainAllowed := !restricted[id]
 		if mainScoped {
 			mainAllowed = mainSet[id]
 		}
-		if id != "" && ((baseAccess && mainAllowed && (baseline.All || baseIDs[id])) || allowed[id]) {
-			ids = append(ids, id)
+		if id != "" && ((baseAccess && mainAllowed && (baseline.All || baseIDs[id] || baseIDs[policyID])) || allowed[id]) {
+			ids = append(ids, policyID)
 		}
 	}
 	sort.Strings(ids)

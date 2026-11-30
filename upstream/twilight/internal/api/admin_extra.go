@@ -1291,9 +1291,16 @@ func adminUserMatchesSearch(u store.User, search string) bool {
 		return true
 	}
 	if strings.Contains(search, " ") {
-		return strings.Contains(adminUserFilterHaystack(u), search)
+		for _, part := range strings.Fields(search) {
+			if !strings.Contains(adminUserFilterHaystack(u), part) {
+				return false
+			}
+		}
+		return true
 	}
 	return adminUserContainsLower(u.Username, search) ||
+		adminUserContainsLower(u.EmbyUsername, search) ||
+		adminUserContainsLower(u.TelegramUsername, strings.TrimPrefix(search, "@")) ||
 		adminUserContainsLower(u.Email, search) ||
 		adminUserContainsLower(u.EmbyID, search) ||
 		strings.Contains(strconv.FormatInt(u.UID, 10), search) ||
@@ -1308,6 +1315,10 @@ func adminUserFilterHaystack(u store.User) string {
 	var b strings.Builder
 	b.Grow(len(u.Username) + len(u.Email) + len(u.EmbyID) + 42)
 	b.WriteString(u.Username)
+	b.WriteByte(' ')
+	b.WriteString(u.EmbyUsername)
+	b.WriteByte(' ')
+	b.WriteString(u.TelegramUsername)
 	b.WriteByte(' ')
 	b.WriteString(u.Email)
 	b.WriteByte(' ')

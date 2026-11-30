@@ -116,6 +116,17 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 		fail(w, 403, "媒体账号不可用或权益已到期")
 		return
 	}
+	if p.UID > 0 {
+		// All playback hosts share one Emby subject and the original item IDs.
+		// Native generic item APIs omit per-user data without an explicit UserId.
+		q := uri.Query()
+		setMediaQuery(q, "UserId", proxyUser.EmbyID)
+		if r.Method == http.MethodGet {
+			setMediaQuery(q, "EnableUserData", "true")
+		}
+		uri.RawQuery = q.Encode()
+		w.Header().Set("Cache-Control", "private, no-store")
+	}
 	if ids, restricted := a.playbackRouteScope(normalizedPlaybackHost(&url.URL{Scheme: "https", Host: p.Host})); restricted && p.UID > 0 && !store.FullMediaAccess(proxyUser, time.Now().Unix()) {
 		u, found := a.store().User(p.UID)
 		if !found || !u.Active || u.EmbyID == "" {
@@ -170,8 +181,13 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 	}
 	proxy.FlushInterval = -1
 	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) { fail(w, 502, "媒体服务暂不可用") }
-	if scope != nil {
+	if p.UID > 0 {
 		proxy.ModifyResponse = func(resp *http.Response) error {
+			resp.Header.Set("Cache-Control", "private, no-store")
+			resp.Header.Del("ETag")
+			if scope == nil {
+				return nil
+			}
 			if r.Method == http.MethodHead || resp.StatusCode == http.StatusNoContent || resp.StatusCode < 200 || resp.StatusCode >= 300 || !strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "json") {
 				return nil
 			}
@@ -184,7 +200,7 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 			if json.Unmarshal(raw, &data) != nil {
 				return fmt.Errorf("invalid media metadata")
 			}
-			mediaArray := mediaCollectionPath(path) || strings.HasSuffix(path, "/views") || strings.Contains(path, "/ancestors") || strings.Contains(path, "/similar") || strings.Contains(path, "/search") || path == "/artists" || path == "/albums" || path == "/genres"
+			mediaArray := mediaCollectionPath(path) || path == "/library/mediafolders" || strings.HasSuffix(path, "/views") || strings.Contains(path, "/ancestors") || strings.Contains(path, "/similar") || strings.Contains(path, "/search") || path == "/artists" || path == "/albums" || path == "/genres"
 			data, e = scope.filterJSON(r.Context(), data, mediaArray)
 			if e != nil {
 				return e
@@ -207,7 +223,7 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 
 func mediaCollectionPath(path string) bool {
 	parts := strings.Split(strings.Trim(path, "/"), "/")
-	return path == "/items" || len(parts) == 3 && parts[0] == "users" && parts[2] == "items" || len(parts) == 4 && parts[0] == "users" && parts[2] == "items" && parts[3] == "latest"
+	return path == "/items" || path == "/items/resume" || len(parts) == 3 && parts[0] == "users" && parts[2] == "items" || len(parts) == 4 && parts[0] == "users" && parts[2] == "items" && (parts[3] == "latest" || parts[3] == "resume")
 }
 func mediaID(value string) bool {
 	if value == "" || len(value) > 128 {
