@@ -1339,6 +1339,7 @@
     "retentionListHelp": "这里只列出有Emby账号的有限期普通会员；管理员、有效白名单和永久会员无需保号。观影只显示服务端已确认记录，未采样到的时间不补算。",
     "windowLocked": "本窗口已选择并锁定，用户不可撤回。",
     "noUsers": "未找到符合条件的用户。",
-    "userManagement": "用户管理"
+    "userManagement": "用户管理",
+    "adminIdentity": "管理员"
   }
 }

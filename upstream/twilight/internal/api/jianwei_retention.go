@@ -142,7 +142,8 @@ func (a *App) handleAdminRetention(w http.ResponseWriter, r *http.Request, _ Par
 	}
 	total := 0
 	for _, u := range users {
-		if u.EmbyID == "" || u.Role != store.RoleNormal || u.ExpiredAt < 0 {
+		u = effectiveMember(u)
+		if u.EmbyID == "" || u.Role != store.RoleNormal || u.ExpiredAt < 0 || u.MainMembershipMissing {
 			continue
 		}
 		if !adminUserMatchesSearch(u, search) {

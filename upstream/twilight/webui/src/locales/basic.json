@@ -4327,6 +4327,7 @@
     "retentionListHelp": "Finite ordinary Emby members only. Administrators, effective whitelist and permanent memberships require no retention. Only server-confirmed viewing is counted.",
     "windowLocked": "A method is locked for this window and cannot be withdrawn by the member.",
     "noUsers": "No matching members.",
-    "userManagement": "User management"
+    "userManagement": "User management",
+    "adminIdentity": "Administrator"
   }
 }
