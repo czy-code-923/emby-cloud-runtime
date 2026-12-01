@@ -512,6 +512,8 @@ export interface InventoryCheckRequest {
   original_title?: string;
   year?: number;
   season?: number;
+  episode_start?: number;
+  episode_end?: number;
 }
 
 export interface InventoryCheckResult {
@@ -536,6 +538,8 @@ export interface MediaRequestData {
   poster_url?: string;
   overview?: string;
   season?: number;
+  episode_start?: number;
+  episode_end?: number;
   note?: string;
   year?: number;  // 年份限制
 }
@@ -554,12 +558,16 @@ export interface MediaRequest {
   original_title?: string;
   media_type: string;
   season?: number;
+  episode_start?: number;
+  episode_end?: number;
   // 后端始终下发；用作前端 React key 与 PUT/DELETE 的路由参数。
   require_key: string;
   media_info?: {
     title: string;
     media_type: string;
     season?: number;
+  episode_start?: number;
+  episode_end?: number;
     year?: number;
     note?: string;
     overview?: string;

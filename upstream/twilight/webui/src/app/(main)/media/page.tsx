@@ -70,6 +70,8 @@ function MediaPageContent() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [requesting, setRequesting] = useState(false);
   const [selectedSeason, setSelectedSeason] = useState<number | undefined>();
+  const [episodeStart,setEpisodeStart]=useState("");
+  const [episodeEnd,setEpisodeEnd]=useState("");
   const [requestNote, setRequestNote] = useState("");
 
   const [myRequests, setMyRequests] = useState<MediaRequest[]>([]);
@@ -109,7 +111,7 @@ function MediaPageContent() {
     setMediaDetail(null);
     setInventory(null);
     setDetailLoading(false);
-    setSelectedSeason(undefined);
+    setSelectedSeason(undefined);setEpisodeStart("");setEpisodeEnd("");
     setRequestNote("");
   }, []);
 
@@ -200,7 +202,7 @@ function MediaPageContent() {
     setSelectedMedia(normalized);
     setMediaDetail(cachedDetail || normalizeMediaDetail(normalized));
     setInventory(cachedInventory || null);
-    setSelectedSeason(undefined);
+    setSelectedSeason(undefined);setEpisodeStart("");setEpisodeEnd("");
     setRequestNote("");
 
     const needsDetail = !cachedDetail;
@@ -262,6 +264,7 @@ function MediaPageContent() {
         overview: detail.overview || selectedMedia.overview,
         year: normalizeMediaYear(detail.year ?? selectedMedia.year),
         season: selectedSeason,
+        episode_start:episodeStart?Number(episodeStart):undefined,episode_end:episodeEnd?Number(episodeEnd):undefined,
         note: requestNote.trim() || undefined,
       });
       if (!response.success) throw new Error(response.message || t("media.requestFailed"));
@@ -382,6 +385,7 @@ function MediaPageContent() {
         loading={detailLoading}
         requesting={requesting}
         selectedSeason={selectedSeason}
+        episodeStart={episodeStart} episodeEnd={episodeEnd} onEpisodeStart={setEpisodeStart} onEpisodeEnd={setEpisodeEnd}
         note={requestNote}
         onClose={closeDetail}
         onSeasonChange={setSelectedSeason}

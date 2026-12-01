@@ -25,6 +25,7 @@ interface MediaDetailDialogProps {
   loading: boolean;
   requesting: boolean;
   selectedSeason?: number;
+  episodeStart:string;episodeEnd:string;onEpisodeStart:(v:string)=>void;onEpisodeEnd:(v:string)=>void;
   note: string;
   onClose: () => void;
   onSeasonChange: (season?: number) => void;
@@ -185,7 +186,7 @@ export function MediaDetailDialog(props: MediaDetailDialogProps) {
                   )}
 
                   <section className="space-y-2">
-                    <Label htmlFor="media-request-note">{t("media.instructions")}</Label>
+                    {detail.media_type!=="movie"&&<><div className="grid grid-cols-2 gap-3"><Label>{t("v8.episodeStart")}<Input type="number" min="1" max="10000" value={props.episodeStart} onChange={e=>props.onEpisodeStart(e.target.value)}/></Label><Label>{t("v8.episodeEnd")}<Input type="number" min="1" max="10000" value={props.episodeEnd} onChange={e=>props.onEpisodeEnd(e.target.value)}/></Label></div><p className="text-xs text-muted-foreground">{t("v8.requestRangeHint")}</p></>}<Label htmlFor="media-request-note">{t("media.instructions")}</Label>
                     <Input id="media-request-note" value={props.note} maxLength={500} onChange={(event) => props.onNoteChange(event.target.value)} placeholder={props.inventory?.exists ? t("media.issuePlaceholder") : t("media.requestPlaceholder")} />
                   </section>
 

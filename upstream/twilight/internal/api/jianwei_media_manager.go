@@ -70,7 +70,7 @@ func miniMediaOperationAllowed(method, path string) bool {
 	section := parts[1]
 	if method == http.MethodGet {
 		switch section {
-		case "overview", "jobs", "requests", "resources", "subscriptions", "feeds", "operations", "connectors", "search":
+		case "overview", "jobs", "requests", "resources", "subscriptions", "feeds", "operations", "connectors", "search", "libraries":
 			return true
 		case "sync":
 			return len(parts) == 3 && parts[2] == "status"
@@ -89,10 +89,13 @@ func miniMediaOperationAllowed(method, path string) bool {
 	case "search":
 		return len(parts) == 3 && (parts[2] == "resources" || parts[2] == "execute")
 	case "jobs":
-		return len(parts) == 2 || len(parts) == 4 && (parts[3] == "execute" || parts[3] == "attach" || parts[3] == "cancel" || parts[3] == "retry" || parts[3] == "archive" || parts[3] == "restore")
+		return len(parts) == 2 || len(parts) == 4 && (parts[3] == "attention" || parts[3] == "resolve" || parts[3] == "execute" || parts[3] == "attach" || parts[3] == "cancel" || parts[3] == "retry" || parts[3] == "archive" || parts[3] == "restore")
 	case "requests":
 		return len(parts) == 4 && parts[3] == "execute"
 	case "resources":
+		if len(parts) == 3 && (parts[2] == "bulk-organize" || parts[2] == "scan") {
+			return true
+		}
 		return len(parts) == 4 && (parts[3] == "organize" || parts[3] == "match")
 	case "metadata":
 		return len(parts) == 3 && parts[2] == "rescrape"

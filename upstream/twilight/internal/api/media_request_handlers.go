@@ -164,6 +164,11 @@ func (a *App) handleCreateMediaRequest(w http.ResponseWriter, r *http.Request, _
 	mediaID, _ := strconv.ParseInt(firstNonEmpty(stringValue(payload, "media_id"), stringValue(payload, "tmdb_id"), stringValue(payload, "bgm_id"), "0"), 10, 64)
 	mediaType := truncateString(firstNonEmpty(stringValue(payload, "media_type"), stringValue(payload, "type"), "movie"), mediaRequestShortFieldRunes)
 	season := intValue(payload, "season", 0)
+	episodeStart, episodeEnd := intValue(payload, "episode_start", 0), intValue(payload, "episode_end", 0)
+	if season < 0 || season > 1000 || episodeStart < 0 || episodeEnd < 0 || episodeStart > 10000 || episodeEnd > 10000 || (episodeEnd > 0 && episodeStart > episodeEnd) || ((episodeStart > 0 || episodeEnd > 0) && season == 0) {
+		fail(w, 400, "绑定集数时需选择季数，集数范围为1-10000，结束集不得小于开始集")
+		return
+	}
 	// 只保留白名单字段；inventory_* 等由服务端在下面的库存检查里写入。
 	mediaInfo := a.sanitizeMediaRequestInfo(payload, title, source)
 	note := truncateString(stringValue(payload, "note"), mediaRequestNoteMaxRunes)
@@ -173,6 +178,8 @@ func (a *App) handleCreateMediaRequest(w http.ResponseWriter, r *http.Request, _
 		inventoryPayload["media_id"] = mediaID
 		inventoryPayload["media_type"] = mediaType
 		inventoryPayload["season"] = season
+		inventoryPayload["episode_start"] = episodeStart
+		inventoryPayload["episode_end"] = episodeEnd
 		inventory := a.embyCheckInventory(r.Context(), inventoryPayload)
 		if boolish(inventory["exists"]) {
 			if strings.TrimSpace(note) == "" {
@@ -207,9 +214,10 @@ func (a *App) handleCreateMediaRequest(w http.ResponseWriter, r *http.Request, _
 		MediaID:       mediaID,
 		MediaType:     mediaType,
 		Season:        season,
-		Year:          truncateString(stringValue(payload, "year"), mediaRequestShortFieldRunes),
-		Note:          note,
-		MediaInfo:     mediaInfo,
+		EpisodeStart:  episodeStart, EpisodeEnd: episodeEnd,
+		Year:      truncateString(stringValue(payload, "year"), mediaRequestShortFieldRunes),
+		Note:      note,
+		MediaInfo: mediaInfo,
 	}, createOpts)
 	if errors.Is(err, store.ErrMediaRequestDailyLimit) {
 		fail(w, 429, fmt.Sprintf("每日最多求片%d部，明天再试；删除申请不返还名额", createOpts.DailyLimit))

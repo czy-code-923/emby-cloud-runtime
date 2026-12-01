@@ -162,6 +162,33 @@ func (a *App) embyCheckInventory(ctx context.Context, payload map[string]any) ma
 		return inventoryCheckFailed(err, item, season)
 	}
 	name := firstNonEmpty(asString(item["Name"]), title)
+	start, end := intValue(payload, "episode_start", 0), intValue(payload, "episode_end", 0)
+	if season > 0 && (start > 0 || end > 0) {
+		if start == 0 {
+			start = 1
+		}
+		if end == 0 {
+			end = start
+		}
+		var episodes struct {
+			Items []map[string]any `json:"Items"`
+		}
+		if e := a.embyGet(ctx, "/Shows/"+urlPathEscape(asString(item["Id"]))+"/Episodes?Season="+strconv.Itoa(season)+"&Limit=10000", &episodes); e != nil {
+			return inventoryCheckFailed(e, item, season)
+		}
+		present := map[int]bool{}
+		for _, ep := range episodes.Items {
+			present[int(numeric(ep["IndexNumber"]))] = true
+		}
+		exists := true
+		for number := start; number <= end; number++ {
+			if !present[number] {
+				exists = false
+				break
+			}
+		}
+		return inventoryResult(exists, fmt.Sprintf("%s 第%d季 第%d–%d集：已按单集核对库存", name, season, start, end), item, seasons, season)
+	}
 	if season > 0 {
 		if intSliceContains(seasons, season) {
 			return inventoryResult(true, fmt.Sprintf("库中已有：%s 第 %d 季", name, season), item, seasons, season)

@@ -97,6 +97,36 @@ func (a *App) handleMediaWorkerEvent(w http.ResponseWriter, r *http.Request, p P
 		}
 		item := result.Items[0]
 		kind := asString(item["Type"])
+		if request.Season > 0 && (request.EpisodeStart > 0 || request.EpisodeEnd > 0) {
+			start, end := request.EpisodeStart, request.EpisodeEnd
+			if start == 0 {
+				start = 1
+			}
+			if end == 0 {
+				end = start
+			}
+			if kind != "Series" {
+				fail(w, 409, "季集求片完成时需提供父剧编号以核实全部指定单集")
+				return
+			}
+			var episodes struct {
+				Items []map[string]any `json:"Items"`
+			}
+			if a.embyGet(r.Context(), "/Shows/"+urlPathEscape(event.MediaItemID)+"/Episodes?Season="+strconv.Itoa(request.Season)+"&Limit=10000", &episodes) != nil {
+				fail(w, 409, "尚未核实指定季集入库")
+				return
+			}
+			present := map[int]bool{}
+			for _, ep := range episodes.Items {
+				present[int(numeric(ep["IndexNumber"]))] = true
+			}
+			for number := start; number <= end; number++ {
+				if !present[number] {
+					fail(w, 409, "指定季集尚未全部入库，不能标记完成")
+					return
+				}
+			}
+		}
 		if kind != "Movie" && kind != "Series" && kind != "Episode" {
 			fail(w, 409, "入库对象不是电影或剧集")
 			return
@@ -126,7 +156,7 @@ func (a *App) handleMediaWorkerEvent(w http.ResponseWriter, r *http.Request, p P
 }
 
 func mediaWorkerRequestDTO(request store.MediaRequest) map[string]any {
-	return map[string]any{"require_key": request.RequireKey, "revision": request.Revision, "status": request.Status, "requester_id": hashAPIKey("media-requester:" + strconv.FormatInt(request.UID, 10)), "title": request.Title, "source": request.Source, "media_id": request.MediaID, "media_type": request.MediaType, "season": request.Season, "year": request.Year, "note": request.Note, "metadata_confirmed": request.MediaID < 1_000_000_000_000 && !boolish(request.MediaInfo["manual_title_only"]), "tracking": request.Tracking}
+	return map[string]any{"require_key": request.RequireKey, "revision": request.Revision, "status": request.Status, "requester_id": hashAPIKey("media-requester:" + strconv.FormatInt(request.UID, 10)), "title": request.Title, "source": request.Source, "media_id": request.MediaID, "media_type": request.MediaType, "season": request.Season, "episode_start": request.EpisodeStart, "episode_end": request.EpisodeEnd, "year": request.Year, "note": request.Note, "metadata_confirmed": request.MediaID < 1_000_000_000_000 && !boolish(request.MediaInfo["manual_title_only"]), "tracking": request.Tracking}
 }
 
 // A disappeared queue entry is not proof of cancellation. Workers reconcile the

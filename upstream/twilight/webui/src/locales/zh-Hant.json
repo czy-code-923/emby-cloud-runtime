@@ -4144,7 +4144,11 @@
     "advancedConfig": "高级配置",
     "bangumiTasks": "Bangumi 同步管理",
     "whiteRenewalNote": "普通续期卡不会增加白名单天数；剩余普通会员时长继续保留。",
-    "retentionCompleted": "本窗口保号已完成，下一窗口开放后可重新选择。"
+    "retentionCompleted": "本窗口保号已完成，下一窗口开放后可重新选择。",
+    "requestSeason": "指定季数（可选）",
+    "episodeStart": "开始集（可选）",
+    "episodeEnd": "结束集（可选）",
+    "requestRangeHint": "季集留空默认求全集，执行已播内容；指定集数时需先选择季数，未播内容通过追新订阅继续补齐。"
   },
   "v9": {
     "services": "分区服务与权益",

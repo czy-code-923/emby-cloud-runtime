@@ -458,13 +458,14 @@ func mediaRequestUserDTO(req store.MediaRequest) map[string]any {
 		"title":          req.Title,
 		"original_title": req.OriginalTitle,
 		"season":         zeroNil(int64(req.Season)),
-		"year":           req.Year,
-		"media_type":     req.MediaType,
-		"require_key":    req.RequireKey,
-		"admin_note":     req.AdminNote,
-		"note":           req.Note,
-		"media_info":     mediaInfo,
-		"tracking":       mediaRequestTrackingDTO(req.Tracking),
+		"episode_start":  zeroNil(int64(req.EpisodeStart)), "episode_end": zeroNil(int64(req.EpisodeEnd)),
+		"year":        req.Year,
+		"media_type":  req.MediaType,
+		"require_key": req.RequireKey,
+		"admin_note":  req.AdminNote,
+		"note":        req.Note,
+		"media_info":  mediaInfo,
+		"tracking":    mediaRequestTrackingDTO(req.Tracking),
 	}
 }
 

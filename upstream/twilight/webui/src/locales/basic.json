@@ -4128,7 +4128,11 @@
     "advancedConfig": "Advanced configuration",
     "bangumiTasks": "Bangumi sync management",
     "whiteRenewalNote": "A normal renewal card does not extend whitelist days. Remaining normal membership time is preserved.",
-    "retentionCompleted": "本窗口保号已完成，下一窗口开放后可重新选择。"
+    "retentionCompleted": "本窗口保号已完成，下一窗口开放后可重新选择。",
+    "requestSeason": "Season (optional)",
+    "episodeStart": "First episode (optional)",
+    "episodeEnd": "Last episode (optional)",
+    "requestRangeHint": "Blank season requests all aired seasons. Select a season when binding episodes; future episodes remain in subscriptions."
   },
   "v9": {
     "services": "分区服务与权益",

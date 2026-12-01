@@ -345,6 +345,8 @@ type MediaRequest struct {
 	MediaID                int64                `json:"media_id"`
 	MediaType              string               `json:"media_type"`
 	Season                 int                  `json:"season,omitempty"`
+	EpisodeStart           int                  `json:"episode_start,omitempty"`
+	EpisodeEnd             int                  `json:"episode_end,omitempty"`
 	Year                   string               `json:"year,omitempty"`
 	Status                 string               `json:"status"`
 	AdminNote              string               `json:"admin_note,omitempty"`
@@ -4101,6 +4103,9 @@ func (s *Store) CreateMediaRequest(r MediaRequest) (MediaRequest, error) {
 }
 
 func (s *Store) CreateMediaRequestWithOptions(r MediaRequest, opts MediaRequestCreateOptions) (MediaRequest, error) {
+	if r.Season < 0 || r.Season > 1000 || r.EpisodeStart < 0 || r.EpisodeStart > 10000 || r.EpisodeEnd < 0 || r.EpisodeEnd > 10000 || (r.EpisodeEnd > 0 && r.EpisodeStart > r.EpisodeEnd) || ((r.EpisodeStart > 0 || r.EpisodeEnd > 0) && r.Season == 0) {
+		return MediaRequest{}, ErrInvalid
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// 冲突检查产出 existing 副本要带回给调用方（handler 用它给前端返回
@@ -4120,7 +4125,7 @@ func (s *Store) CreateMediaRequestWithOptions(r MediaRequest, opts MediaRequestC
 		}
 		if !mediaRequestInventoryIssue(r) {
 			for _, existing := range s.state.MediaRequests {
-				if strings.EqualFold(existing.Source, r.Source) && existing.MediaID == r.MediaID && existing.Season == r.Season && isActiveMediaStatus(existing.Status) {
+				if strings.EqualFold(existing.Source, r.Source) && existing.MediaID == r.MediaID && MediaRequestScopeOverlaps(existing, r) && isActiveMediaStatus(existing.Status) {
 					conflict = existing
 					conflictHit = true
 					return ErrConflict
