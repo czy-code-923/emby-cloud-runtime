@@ -4345,5 +4345,16 @@
     "noUsers": "未找到符合条件的用户。",
     "userManagement": "用户管理",
     "adminIdentity": "管理员"
+  },
+  "mediaManager": {
+    "title": "見微媒體管家",
+    "description": "求片、追新、刮削與多網盤調度。用戶與會員權益仍由用戶管理系統統一管理。",
+    "privateTitle": "內網網頁總控",
+    "privateHint": "管理站點、網盤、儲存策略、帳號安全和系統更新。媒體管家使用獨立帳號與密碼。",
+    "openPrivate": "開啟內網總控",
+    "securityHint": "此入口需要用戶管理系統管理員工作階段，並保留媒體管家自身的登入驗證。",
+    "miniHint": "日常求片執行、追新訂閱、資源檢索和刮削入庫。",
+    "open": "管理媒體工作流程",
+    "back": "返回會員面板"
   }
 }

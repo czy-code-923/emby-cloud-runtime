@@ -163,6 +163,14 @@ func (s *mediaRouteScope) serveCollection(w http.ResponseWriter, r *http.Request
 	if start < end {
 		page = all[start:end]
 	}
+	// The merged home/latest path bypasses ModifyResponse. Enrich only the
+	// already authorized page, with the same original user and media identity.
+	visible := make([]any, len(page))
+	for i, item := range page {
+		visible[i] = item
+	}
+	s.a.enrichCompanionMedia(r.Context(), visible)
+	s.a.signMediaImages(r, uri, visible)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "private, no-store")
 	if latest {

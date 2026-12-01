@@ -88,10 +88,20 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 		fail(w, 400, "无效媒体请求")
 		return
 	}
+	nativeImageTag, imageErr := a.restoreImageCapability(r, uri)
+	if imageErr != nil {
+		fail(w, 403, "图片访问引用无效")
+		return
+	}
 	p, valid := a.readMediaPermit(r, uri)
 	if !valid {
 		fail(w, 403, "播放入口验证失败")
 		return
+	}
+	if nativeImageTag != "" {
+		q := uri.Query()
+		setMediaQuery(q, "tag", nativeImageTag)
+		uri.RawQuery = q.Encode()
 	}
 	path := strings.TrimPrefix(strings.ToLower(uri.Path), "/emby")
 	for _, part := range strings.Split(path, "/") {
@@ -183,14 +193,15 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 		}
 	}
 	proxy.FlushInterval = -1
+	playbackEvent := a.companionPlaybackEvent(r, uri, proxyUser.EmbyID)
 	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) { fail(w, 502, "媒体服务暂不可用") }
 	if p.UID > 0 {
 		proxy.ModifyResponse = func(resp *http.Response) error {
+			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+				sendCompanionPlayback(playbackEvent)
+			}
 			resp.Header.Set("Cache-Control", "private, no-store")
 			resp.Header.Del("ETag")
-			if scope == nil {
-				return nil
-			}
 			if r.Method == http.MethodHead || resp.StatusCode == http.StatusNoContent || resp.StatusCode < 200 || resp.StatusCode >= 300 || !strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "json") {
 				return nil
 			}
@@ -204,10 +215,19 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 				return fmt.Errorf("invalid media metadata")
 			}
 			mediaArray := mediaCollectionPath(path) || path == "/library/mediafolders" || strings.HasSuffix(path, "/views") || strings.Contains(path, "/ancestors") || strings.Contains(path, "/similar") || strings.Contains(path, "/search") || path == "/artists" || path == "/albums" || path == "/genres"
-			data, e = scope.filterJSON(r.Context(), data, mediaArray)
+			if scope != nil {
+				data, e = scope.filterJSON(r.Context(), data, mediaArray)
+			}
 			if e != nil {
 				return e
 			}
+			requested := ""
+			itemParts := strings.Split(strings.Trim(strings.TrimPrefix(strings.ToLower(uri.Path), "/emby"), "/"), "/")
+			if len(itemParts) == 3 && itemParts[0] == "items" && itemParts[2] == "playbackinfo" && mediaID(itemParts[1]) {
+				requested = itemParts[1]
+			}
+			a.enrichCompanionMedia(r.Context(), data, requested)
+			a.signMediaImages(r, uri, data)
 			raw, e = json.Marshal(data)
 			if e != nil {
 				return e

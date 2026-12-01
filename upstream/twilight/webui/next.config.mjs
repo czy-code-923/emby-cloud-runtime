@@ -51,11 +51,15 @@ const nextConfig = {
         headers: [...securityHeaders, ...imageCache],
       },
       {
-        source: '/((?!miniapp$).*)',
+        source: '/((?!miniapp$|api/v2/miniapp/admin/media-manager).*)',
         headers: securityHeaders,
       },
       {
         source: '/miniapp',
+        headers: securityHeaders.filter((header) => header.key !== 'X-Frame-Options'),
+      },
+      {
+        source: '/api/v2/miniapp/admin/media-manager/:path*',
         headers: securityHeaders.filter((header) => header.key !== 'X-Frame-Options'),
       },
     ];

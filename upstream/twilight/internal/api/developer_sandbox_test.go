@@ -148,6 +148,12 @@ func TestDeveloperJSDocsEndpointRequiresAdminAndDescribesGoja(t *testing.T) {
 func TestAdminRoutesRequireAdminAuth(t *testing.T) {
 	app := newTestApp(t)
 	for _, route := range app.routes {
+		if route.Pattern == mediaManagerMiniPrefix || strings.HasPrefix(route.Pattern, mediaManagerMiniPrefix+"/") {
+			if route.Auth != AuthMiniAdmin {
+				t.Fatalf("mini management route lost explicit administrator auth: %s", route.Pattern)
+			}
+			continue
+		}
 		if routeShouldRequireAdmin(route.Pattern) {
 			if route.Auth != AuthAdmin {
 				t.Fatalf("admin route %s %s has auth level %d", route.Method, route.Pattern, route.Auth)

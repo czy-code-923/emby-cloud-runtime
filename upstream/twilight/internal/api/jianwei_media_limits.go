@@ -144,6 +144,10 @@ func (a *App) handleMediaGatewayAccess(w http.ResponseWriter, r *http.Request, _
 	if strings.HasPrefix(path, "/emby/") {
 		path = strings.TrimPrefix(path, "/emby")
 	}
+	if _, err := a.restoreImageCapability(r, uri); err != nil {
+		fail(w, 403, "图片访问引用已失效，请刷新媒体列表")
+		return
+	}
 	if a.cfg().BlockEmbyOfficialClients {
 		client := r.Header.Get("X-Emby-Client")
 		for _, header := range []string{r.Header.Get("Authorization"), r.Header.Get("X-Emby-Authorization")} {

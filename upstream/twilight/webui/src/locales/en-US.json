@@ -4345,5 +4345,16 @@
     "noUsers": "No matching members.",
     "userManagement": "User management",
     "adminIdentity": "Administrator"
+  },
+  "mediaManager": {
+    "title": "Jianwei Media Manager",
+    "description": "Media requests, series tracking, metadata and cloud scheduling. Membership remains managed by the user management system.",
+    "privateTitle": "Private web console",
+    "privateHint": "Manage sites, cloud accounts, storage, account security and updates. Media Manager uses its own username and password.",
+    "openPrivate": "Open private console",
+    "securityHint": "This entrance requires a user-system administrator session and retains Media Manager login verification.",
+    "miniHint": "Manage daily requests, subscriptions, resource searches and library imports.",
+    "open": "Manage media workflows",
+    "back": "Back to member panel"
   }
 }

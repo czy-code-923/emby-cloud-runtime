@@ -35,6 +35,7 @@ const (
 	AuthUser
 	AuthAdmin
 	AuthAPIKey
+	AuthMiniAdmin
 )
 
 type Params map[string]string
@@ -1063,6 +1064,17 @@ func splitPath(p string) []string {
 func (a *App) authenticate(w http.ResponseWriter, r *http.Request, auth AuthLevel) (*principal, bool) {
 	if auth == AuthPublic {
 		return nil, true
+	}
+	if auth == AuthMiniAdmin {
+		user, valid := a.miniUser(w, r)
+		if !valid {
+			return nil, false
+		}
+		if user.Role != store.RoleAdmin {
+			failWithCode(w, http.StatusForbidden, ErrForbidden, "需要 Mini App 管理员权限")
+			return nil, false
+		}
+		return &principal{User: user}, true
 	}
 	if auth == AuthAPIKey {
 		p, ok := a.authenticateAPIKey(r)

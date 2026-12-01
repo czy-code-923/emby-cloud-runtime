@@ -192,8 +192,23 @@ func TestJianweiGatewayAuthAndQuota(t *testing.T) {
 	if request(secret, "fixture-token", "one", "/Items", "GET") != 204 || streamLimit.Load() != 0 {
 		t.Fatal("disabling managed limits did not clear native policy")
 	}
+	imageTag := a.imageCapabilityTag("fixture-token", "one", "", "/items/poster/images/primary", "native-tag")
+	imagePath := "/Items/poster/Images/Primary?tag=" + imageTag
+	if request(secret, "", "", imagePath, "GET") != 204 {
+		t.Fatal("image loader without api_key lost its valid session")
+	}
 	_, _ = a.store().UpdateUser(u.UID, func(next *store.User) error { next.Active = false; return nil })
 	if request(secret, "fixture-token", "one", "/Items", "GET") != 403 {
 		t.Fatal("cached token bypassed user disable")
+	}
+	if request(secret, "", "", imagePath, "GET") != 403 {
+		t.Fatal("image capability bypassed user disable")
+	}
+	_, _ = a.store().UpdateUser(u.UID, func(next *store.User) error { next.Active = true; return nil })
+	if err := a.store().RemoveMediaDevice(u.UID, "one"); err != nil {
+		t.Fatal(err)
+	}
+	if status := request(secret, "", "", imagePath, "GET"); status != 401 && status != 403 {
+		t.Fatal("image capability bypassed revoked device")
 	}
 }

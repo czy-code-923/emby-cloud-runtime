@@ -1711,6 +1711,7 @@ export interface PlaybackRouteSettings {
 }
 
 export interface MiniAccount {
+  media_manager_admin?:boolean;
 	role_labels?:string[];main_membership_missing?:boolean;identities?:import("./member-services").MemberIdentity[];
 	viewing?:MiniViewingSummary;
 	registration?:MiniRegistrationSummary;

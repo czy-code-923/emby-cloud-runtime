@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth";
 import {
   LayoutDashboard,
+  Clapperboard,
   Film,
   Settings,
   Users,
@@ -82,6 +83,7 @@ export const adminNavItems: SidebarNavItem[] = [
   {href:"/admin/finance",labelKey:"ops.finance",icon:Coins, category: "members" },
   { href: "/admin/invite", labelKey: "navigation.inviteForest", icon: Network, category: "members" },
   { href: "/admin/requests", labelKey: "navigation.requestReview", icon: Film, category: "content" },
+  { href: "/admin/media-manager", labelKey: "mediaManager.title", icon: Clapperboard, category: "content" },
   { href: "/admin/announcements", labelKey: "navigation.adminAnnouncements", icon: Megaphone, category: "content" },
   { href: "/admin/playrank", labelKey: "navigation.playRankAdmin", icon: BarChart3, category: "content" },
   { href: "/admin/tickets", labelKey: "navigation.adminTickets", icon: MessageSquareMore, category: "content" },

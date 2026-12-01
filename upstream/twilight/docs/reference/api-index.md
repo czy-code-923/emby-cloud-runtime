@@ -926,3 +926,12 @@ V2 用户端媒体资源（WebUI 媒体页使用）：
 `GET /api/v2/admin/regcodes` 和筛选批量处理增加 `service_id`：`all`、`normal`、`whitelist` 或真实独立身份ID；两者共用过滤规则。`GET /api/v2/admin/retention` 增加 `search`、`page`、`page_size`，返回 `total`、`has_next`，搜索与用户管理一致。
 
 `ShopSettings.catalog_unified` 和 `legacy_aliases` 为服务器维护的迁移标志和兼容别名，客户端不能修改；统一目录按商品的渠道开关展示积分，不再额外叠加旧套餐和身份简易积分商品。设备token绑定原登录设备，停用撤销许可；Mini App的device-registry仅返回当前正在播放及登记设备，online兼容字段不再包含闲置会话。详见根目录文档 `docs/v0.17-媒体权限与统一商品目录.md`。
+
+
+## 媒体管家联动（v0.18）
+
+- `/api/v2/admin/media-manager`：现有 Web 管理员认证下的独立总控代理，自身账号密码保留。
+- `/api/v2/miniapp/admin/media-manager`：现有 Mini App 会话下的管理员日常工作区。仅允许受限内容操作，禁用连接、安全与系统设置。
+- `/api/v2/integrations/media-worker`：仅 media:sync 读取工作器有效期及用户活动、每日和全局求片限额。
+
+完整权限及内部签名约定见外层 `docs/v0.18-媒体管家联动.md`。

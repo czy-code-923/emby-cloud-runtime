@@ -33,7 +33,7 @@ func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.
 	if getJSON(r.Context(), native, map[string]string{"X-Emby-Token": token}, &item) != nil || asString(item["Id"]) != parts[1] {
 		return false
 	}
-	raw, _ := json.Marshal(map[string]string{"emby_item_id": parts[1], "ua": r.UserAgent(), "ip": r.Header.Get("X-JW-Client-IP"), "method": r.Method})
+	raw, _ := json.Marshal(map[string]string{"emby_item_id": parts[1], "ua": r.UserAgent(), "ip": r.Header.Get("X-JW-Client-IP"), "method": r.Method, "viewer": a.companionViewer(r, uri, uid), "media_source_id": mediaQuery(uri.Query(), "MediaSourceId")})
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	req, e := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(raw))
@@ -48,6 +48,11 @@ func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.
 		return false
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusTooManyRequests {
+		w.Header().Set("Retry-After", "10")
+		fail(w, http.StatusTooManyRequests, "健康网盘的播放槽位已满，请稍后重试")
+		return true
+	}
 	if resp.StatusCode != 200 {
 		return false
 	}

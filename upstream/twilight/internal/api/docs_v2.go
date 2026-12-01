@@ -36,6 +36,8 @@ func authLevelName(level AuthLevel) string {
 		return "User"
 	case AuthAdmin:
 		return "Admin"
+	case AuthMiniAdmin:
+		return "Mini App Admin"
 	case AuthAPIKey:
 		return "API Key"
 	default:

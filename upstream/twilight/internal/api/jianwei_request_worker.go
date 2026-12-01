@@ -173,7 +173,7 @@ func (a *App) handleMediaWorkerInfo(w http.ResponseWriter, r *http.Request, _ Pa
 		return
 	}
 	key := current(r).APIKey
-	ok(w, "OK", map[string]any{"id": key.ID, "expires_at": key.ExpiredAt, "permissions": key.Permissions, "renewal_requires_password": true})
+	ok(w, "OK", map[string]any{"id": key.ID, "expires_at": key.ExpiredAt, "permissions": key.Permissions, "renewal_requires_password": true, "request_limits": map[string]any{"user_active": a.cfg().MaxConcurrentRequestsPerUser, "user_daily": a.cfg().MediaRequestDailyLimit, "global_active": a.cfg().MaxConcurrentRequestsGlobal}})
 }
 
 // Renewal is an explicit administrator operation. A stolen worker token alone

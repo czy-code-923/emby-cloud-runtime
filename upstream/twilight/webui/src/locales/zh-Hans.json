@@ -1341,5 +1341,16 @@
     "noUsers": "未找到符合条件的用户。",
     "userManagement": "用户管理",
     "adminIdentity": "管理员"
+  },
+  "mediaManager": {
+    "title": "见微媒体管家",
+    "description": "求片、追新、刮削与多网盘调度。用户与会员权益仍由用户管理系统统一管理。",
+    "privateTitle": "内网网页总控",
+    "privateHint": "管理站点、网盘、存储策略、账号安全和系统更新。媒体管家使用独立账号与密码。",
+    "openPrivate": "打开内网总控",
+    "securityHint": "此入口需要用户管理系统管理员会话，并保留媒体管家自身的登录验证。",
+    "miniHint": "日常求片执行、追新订阅、资源检索和刮削入库。",
+    "open": "管理媒体工作流",
+    "back": "返回会员面板"
   }
 }

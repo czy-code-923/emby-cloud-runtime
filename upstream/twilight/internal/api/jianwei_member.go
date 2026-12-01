@@ -94,7 +94,8 @@ func (a *App) memberAccount(user store.User) map[string]any {
 		"invite_enabled": cfg.InviteEnabled, "requests_enabled": cfg.MediaRequestEnabled, "request_daily_limit": cfg.MediaRequestDailyLimit,
 		"banner_image": publicHTTPSURL(cfg.TelegramBannerImageURL), "shop_url": shop, "banner": banner, "banner_url": bannerURL,
 		"signin": a.signinPagePayload(user, 30), "role": user.Role, "security_code_set": user.SecurityCodeHash != "", "password_email_required": a.memberPasswordEmailRequired(user),
-		"viewing": a.memberViewing(user.UID),
+		"viewing":             a.memberViewing(user.UID),
+		"media_manager_admin": user.Role == store.RoleAdmin,
 	}
 	if registration := a.memberRegistrationFor(user); registration != nil {
 		result["registration"] = registration

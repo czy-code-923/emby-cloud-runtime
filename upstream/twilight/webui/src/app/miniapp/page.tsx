@@ -43,6 +43,7 @@ export default function MiniAppPage() {
  const {t}=useI18n();
  const [sdk,setSdk]=useState(false),[tab,setTab]=useState<Tab>("home"),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[revision,setRevision]=useState(0),[confirmRenew,setConfirmRenew]=useState(false);
  const [shopOpen,setShopOpen]=useState(false);
+ const [managerOpen,setManagerOpen]=useState(false);
  const [discovery,setDiscovery]=useState<DiscoverySection>("announcements");
  function openDiscovery(section:DiscoverySection){setDiscovery(section);setTab("discover")}
  const [retryUntil,setRetryUntil]=useState(0),[tick,setTick]=useState(Date.now());
@@ -80,7 +81,9 @@ export default function MiniAppPage() {
     {retrySeconds>0&&<p role="status" className={styles.notice}>{t("v6.retrySeconds",{seconds:retrySeconds})}</p>}
     {notice&&<div role="status" aria-live="polite" className={styles.notice}>{notice}</div>}
     {shopOpen&&<div role="dialog" aria-modal="true" aria-label={t("mini.shop")} className={styles.modal}><div><button className={styles.subtle} onClick={()=>setShopOpen(false)}>{t("common.close")}</button><ShopLoginCode autoIssue shopURL={data.shop_url} open={external}/></div></div>}
+    {managerOpen&&data.media_manager_admin&&<section className={styles.managerOverlay}><header><strong>{t("mediaManager.title")}</strong><button onClick={()=>setManagerOpen(false)}>{t("mediaManager.back")}</button></header><iframe src="/api/v2/miniapp/admin/media-manager/" title={t("mediaManager.title")} referrerPolicy="same-origin"/></section>}
     {tab==="home"&&<>
+     {data.media_manager_admin&&<Glass><h2><Clapperboard size={20}/>{t("mediaManager.title")}</h2><p className={styles.muted}>{t("mediaManager.miniHint")}</p><button className={styles.primary} onClick={()=>setManagerOpen(true)}>{t("mediaManager.open")}</button></Glass>}
      <Glass className={styles.hero}><div className={styles.eyebrow}><span className={`${styles.dot} ${data.media_enabled?styles.online:""}`}/>{data.media_enabled?t("mini.active"):data.has_emby?t("mini.suspended"):t("mini.pending")}</div><h2>{t("mini.welcome")}</h2><p>{t("mini.welcomeDetail")}</p><div className={styles.balance}><span>{data.points.toLocaleString()}<small>{data.signin.config.currency_name}</small></span><Sparkles size={35}/></div><div className={styles.expiry}><span>{t("mini.validUntil")}</span><strong>{expiryText(data,t)}</strong></div></Glass>
      {!data.has_emby&&<RegistrationCapacity registration={data.registration}/>}
      <div className={styles.grid}>{tile(<Sparkles/>,t("mini.signin"),data.signin.summary.today_signed?t("mini.signed"):t("mini.signinRange",{min:data.signin.config.daily_min,max:data.signin.config.daily_max}),()=>void action("signin"),!data.signin_enabled||data.signin.summary.today_signed)}{tile(<Ticket/>,t("ops.activity"),t("ops.activityHint"),()=>setTab("activity"))}{tile(<Compass/>,t("mini.lines"),t("mini.linesHint"),()=>setTab("account"))}{tile(<Clapperboard/>,t("mini.requests"),t("mini.requestsHint"),()=>setTab("requests"),!data.requests_enabled)}</div>
