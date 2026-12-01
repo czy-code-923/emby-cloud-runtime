@@ -317,7 +317,7 @@ func (a *App) handleMediaGatewayAccess(w http.ResponseWriter, r *http.Request, _
 	}
 	for _, revoked := range u.MediaRevokedDevices {
 		if device == revoked {
-			fail(w, 403, "此设备已被停用")
+			fail(w, 401, "此设备的登录已释放，请在客户端重新登录")
 			return
 		}
 	}
@@ -329,7 +329,7 @@ func (a *App) handleMediaGatewayAccess(w http.ResponseWriter, r *http.Request, _
 		client, version := mediaClientSoftware(r, uri)
 		err = a.store().ClaimMediaDevice(u.UID, device, name, func(user store.User) int { n, _ := mediaLimits(a.cfg(), user); return n }, client, version)
 		if err != nil {
-			fail(w, 403, "已达到设备上限或此设备已停用，请在见微面板核对设备")
+			fail(w, 403, "已达到设备上限或登录已释放，请核对名额并重新登录")
 			return
 		}
 	}
@@ -437,7 +437,7 @@ func (a *App) handleMemberDeviceSync(w http.ResponseWriter, r *http.Request, _ P
 		}
 	}
 	a.audit(r, "member_devices_synced", "user", u.UID, map[string]any{"matched": added, "skipped": skipped})
-	ok(w, "已核对本人登录设备；超额或已停用设备不会自动恢复", map[string]any{"matched": added, "skipped": skipped})
+	ok(w, "已核对本人登录设备；超额或已释放记录不会自动导入，释放过的设备可重新登录", map[string]any{"matched": added, "skipped": skipped})
 }
 
 func (a *App) handleMemberReleaseDevice(w http.ResponseWriter, r *http.Request, _ Params) {
@@ -477,7 +477,7 @@ func (a *App) handleMemberReleaseDevice(w http.ResponseWriter, r *http.Request, 
 	}
 	a.invalidateEmbySessionsSnapshot()
 	a.audit(r, "release_media_device", "user", u.UID, map[string]any{"device": id})
-	ok(w, "已禁止此设备访问并释放名额", nil)
+	ok(w, "本次登录已退出并释放名额；该设备可重新登录，仍受设备总数限制", nil)
 }
 
 func mediaDeviceRevoked(u store.User, device string) bool {

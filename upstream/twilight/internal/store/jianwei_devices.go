@@ -75,6 +75,8 @@ func (s *Store) RemoveMediaDevice(uid int64, id string) error {
 		if len(u.MediaRevokedDevices) >= 1000 {
 			return ErrConflict
 		}
+		// Keep a tombstone so importing retained Emby records cannot undo the
+		// release. A fresh password-authenticated login removes this ID again.
 		u.MediaRevokedDevices = append(append([]string{}, u.MediaRevokedDevices...), id)
 		items := make([]MediaDevice, 0, len(u.MediaDevices))
 		for _, device := range u.MediaDevices {

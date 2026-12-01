@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/prejudice-studio/twilight/internal/store"
 )
 
 func (a *App) mediaTokenHash(token string) string {
@@ -80,7 +82,10 @@ func (a *App) handleMediaClientLogin(w http.ResponseWriter, r *http.Request, _ P
 		User        map[string]any
 		AccessToken string
 		SessionInfo struct {
-			DeviceID string `json:"DeviceId"`
+			DeviceID           string `json:"DeviceId"`
+			DeviceName         string `json:"DeviceName"`
+			Client             string
+			ApplicationVersion string
 		}
 	}
 	if json.Unmarshal(data, &result) != nil || result.AccessToken == "" || asString(result.User["Id"]) == "" {
@@ -96,11 +101,16 @@ func (a *App) handleMediaClientLogin(w http.ResponseWriter, r *http.Request, _ P
 		fail(w, 403, "播放账号尚未绑定或已停用，请联系管理员")
 		return
 	}
-	if mediaDeviceRevoked(u, result.SessionInfo.DeviceID) {
-		fail(w, 403, "此设备已被停用，请联系管理员")
-		return
-	}
-	if e = a.store().RememberMediaClientLogin(a.mediaTokenHash(result.AccessToken), u.EmbyID, result.SessionInfo.DeviceID); e != nil {
+	device := store.MediaDevice{ID: result.SessionInfo.DeviceID, Name: result.SessionInfo.DeviceName, Client: result.SessionInfo.Client, ClientVersion: result.SessionInfo.ApplicationVersion}
+	if e = a.store().AdmitMediaClientLogin(u.UID, a.mediaTokenHash(result.AccessToken), u.EmbyID, device, func(user store.User) int { n, _ := mediaLimits(a.cfg(), user); return n }); e != nil {
+		if e == store.ErrConflict {
+			fail(w, 403, "已达到登录设备上限，请先在见微面板释放一个名额后重试")
+			return
+		}
+		if e == store.ErrInvalid {
+			fail(w, 400, "客户端设备信息不完整，请更新客户端后重新登录")
+			return
+		}
 		fail(w, 503, "播放会话暂不可保存，请重试")
 		return
 	}

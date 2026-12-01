@@ -3742,7 +3742,7 @@
     "emailCode": "Email code (required if email verification is enabled)",
     "registeredDevices": "Registered playback devices",
     "releaseDevice": "Revoke and free slot",
-    "releaseHint": "The revoked device ID cannot reconnect. Use a new device or contact the administrator to restore access.",
+    "releaseHint": "退出该设备的本次登录并释放名额；之后可用正确密码重新登录，仍受设备总数限制。",
     "unlimited": "Unlimited",
     "deviceID": "Device ID",
     "sendEmailCode": "Send email code",

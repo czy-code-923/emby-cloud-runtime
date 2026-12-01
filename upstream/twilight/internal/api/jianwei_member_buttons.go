@@ -306,7 +306,7 @@ func (a *App) telegramDeviceButtons(ctx context.Context, c telegramCommandCtx) {
 	if available, _ := d["sessions_available"].(bool); !available {
 		playing = "暂不可用"
 	}
-	message = fmt.Sprintf("见微 · 我的设备\n\n登录登记：%v / %v 台\n正在播放：%v / %v 路\n\n0表示不限。每条记录包含设备与软件。\n选择下方设备可验证安全码后停用。", len(items), d["max_devices"], playing, d["max_streams"])
+	message = fmt.Sprintf("见微 · 我的设备\n\n登录登记：%v / %v 台\n正在播放：%v / %v 路\n\n0表示不限。每条记录包含设备与软件。\n选择设备后输入安全码，退出本次登录并释放名额；设备可重新登录。", len(items), d["max_devices"], playing, d["max_streams"])
 	page := 1
 	if len(c.Args) == 1 && strings.HasPrefix(c.Args[0], "page:") {
 		value, _ := strconv.Atoi(strings.TrimPrefix(c.Args[0], "page:"))

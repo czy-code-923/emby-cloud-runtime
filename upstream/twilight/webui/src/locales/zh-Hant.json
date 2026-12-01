@@ -3758,7 +3758,7 @@
     "emailCode": "電郵驗證碼（啟用電郵驗證時必填）",
     "registeredDevices": "已登記的播放裝置",
     "releaseDevice": "停用並釋出名額",
-    "releaseHint": "停用後該裝置識別碼將無法存取，需使用新裝置或聯絡管理員恢復。",
+    "releaseHint": "退出此裝置的本次登入並釋放名額；之後可用正確密碼重新登入，仍受裝置總數限制。",
     "unlimited": "不限",
     "deviceID": "裝置識別碼",
     "sendEmailCode": "傳送電郵驗證碼",

@@ -754,7 +754,7 @@
     "emailCode": "邮箱验证码（开启邮箱验证时必填）",
     "registeredDevices": "登记的播放设备",
     "releaseDevice": "停用并释放名额",
-    "releaseHint": "停用后该设备标识将被禁止访问，需使用新设备或联系管理员恢复。",
+    "releaseHint": "退出该设备的本次登录并释放名额；之后可用正确密码重新登录，仍受设备总数限制。",
     "unlimited": "不限",
     "deviceID": "设备标识",
     "sendEmailCode": "发送邮箱验证码",

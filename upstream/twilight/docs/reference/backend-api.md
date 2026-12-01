@@ -2135,3 +2135,7 @@ V2 签到资源为 `GET /api/v2/signin/summary`、`POST /api/v2/signin`、`POST 
 `GET /api/v2/admin/regcodes` 和筛选批量处理增加 `service_id`：`all`、`normal`、`whitelist` 或真实独立身份ID；两者共用过滤规则。`GET /api/v2/admin/retention` 增加 `search`、`page`、`page_size`，返回 `total`、`has_next`，搜索与用户管理一致。
 
 `ShopSettings.catalog_unified` 和 `legacy_aliases` 为服务器维护的迁移标志和兼容别名，客户端不能修改；统一目录按商品的渠道开关展示积分，不再额外叠加旧套餐和身份简易积分商品。设备token绑定原登录设备，停用撤销许可；Mini App的device-registry仅返回当前正在播放及登记设备，online兼容字段不再包含闲置会话。详见根目录文档 `docs/v0.17-媒体权限与统一商品目录.md`。
+
+### 设备释放后重新登录（v0.17.3）
+
+设备释放仍通过本人安全码验证并撤销旧token许可；DeviceId不再永久禁用。经过Emby正确密码认证的登录，在同一CAS内核验总配额、清除该ID的释放墓碑、登记设备和保存token。错误密码、超额及旧设备导入不能恢复释放记录。旧版本释放记录兼容此流程。

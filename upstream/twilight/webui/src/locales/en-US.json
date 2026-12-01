@@ -3758,7 +3758,7 @@
     "emailCode": "Email code (required if email verification is enabled)",
     "registeredDevices": "Registered playback devices",
     "releaseDevice": "Revoke and free slot",
-    "releaseHint": "The revoked device ID cannot reconnect. Use a new device or contact the administrator to restore access.",
+    "releaseHint": "This signs out the current login and frees its slot. The same device can sign in again with the correct password, subject to the device limit.",
     "unlimited": "Unlimited",
     "deviceID": "Device ID",
     "sendEmailCode": "Send email code",

@@ -329,7 +329,7 @@ func (a *App) telegramMemberCommand(ctx context.Context, c telegramCommandCtx) {
 			a.memberSendButtons(ctx, c.ChatID, "请先设置安全码，再停用设备。", [][]map[string]any{{memberButton("设置安全码", "/security")}})
 			return
 		}
-		a.beginMemberInput(ctx, c, "/device_release", chosen, "将停用设备："+name+"。请输入安全码确认。")
+		a.beginMemberInput(ctx, c, "/device_release", chosen, "将退出设备的本次登录："+name+"。释放后可重新登录。请输入安全码确认。")
 		return
 	case "/security":
 		if len(c.Args) < 1 || len(c.Args) > 2 {
@@ -367,7 +367,7 @@ func (a *App) telegramMemberCommand(ctx context.Context, c telegramCommandCtx) {
 		handler = a.handleMemberDeviceRegistry
 	case "/device_release":
 		if len(c.Args) != 2 {
-			_ = a.telegramSendMessage(ctx, c.ChatID, "先发送 /device_list 查看标识，再发送 /device_release 安全码 设备标识\n此操作将禁止该设备继续访问并释放名额；需要重新使用时请联系管理员。")
+			_ = a.telegramSendMessage(ctx, c.ChatID, "先发送 /device_list 查看标识，再发送 /device_release 安全码 设备标识\n此操作将撤销本次登录并释放名额；该设备可重新登录，仍受设备总数限制。")
 			return
 		}
 		handler = a.handleMemberReleaseDevice
