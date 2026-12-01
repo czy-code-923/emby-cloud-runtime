@@ -51,6 +51,36 @@ func TestMediaImageCapabilityIsImageHostAndDeviceBound(t *testing.T) {
 	}
 }
 
+func TestMediaImageCapabilitiesCoverSeasonsAndMusicWithoutSigningUsers(t *testing.T) {
+	a := newTestApp(t)
+	a.cfg().BotInternalSecret = "fixture-season-image-secret-at-least-32-characters"
+	uri, _ := url.Parse("/Shows/61/Seasons")
+	r := httptest.NewRequest(http.MethodGet, uri.String(), nil)
+	r.Header.Set("X-Emby-Token", "fixture-native-token")
+	r.Header.Set("X-Emby-Device-Id", "phone")
+	r.Header.Set("X-JW-Host", "ordinary.example")
+	for _, kind := range []string{"Season", "MusicAlbum", "MusicArtist", "Audio", "BoxSet", "User"} {
+		item := map[string]any{"Id": "64", "Type": kind, "ImageTags": map[string]any{"Primary": "native-season-tag"}, "SeriesId": "61", "SeriesPrimaryImageTag": "native-series-tag"}
+		a.signMediaImages(r, uri, map[string]any{"Items": []any{item}})
+		tag := item["ImageTags"].(map[string]any)["Primary"].(string)
+		if kind == "User" {
+			if tag != "native-season-tag" {
+				t.Fatal("non-media image acquired a media capability")
+			}
+			continue
+		}
+		imageURI, _ := url.Parse("/Items/64/Images/Primary?tag=" + url.QueryEscape(tag))
+		image := httptest.NewRequest(http.MethodHead, imageURI.String(), nil)
+		image.Header.Set("X-JW-Host", "ordinary.example")
+		if native, err := a.restoreImageCapability(image, imageURI); err != nil || native != "native-season-tag" || image.Header.Get("X-Emby-Token") != "fixture-native-token" {
+			t.Fatal(kind, "season or music image unavailable", err)
+		}
+		if item["Id"] != "64" || item["Type"] != kind || !strings.HasPrefix(asString(item["SeriesPrimaryImageTag"]), "jwimg_") {
+			t.Fatal("native identity or parent cover lost", kind)
+		}
+	}
+}
+
 func TestMiniMediaManagerAllowsDailyActionsOnly(t *testing.T) {
 	for _, tc := range []struct {
 		method, path string

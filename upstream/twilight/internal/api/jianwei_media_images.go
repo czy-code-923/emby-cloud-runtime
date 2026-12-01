@@ -177,7 +177,12 @@ func (a *App) signMediaImages(r *http.Request, uri *url.URL, data any) {
 		case map[string]any:
 			id := asString(x["Id"])
 			kind := asString(x["Type"])
-			if mediaID(id) && (kind == "Movie" || kind == "Episode" || kind == "Series") {
+			imageMedia := false
+			switch kind {
+			case "Movie", "Episode", "Series", "Season", "MusicAlbum", "MusicArtist", "Audio", "BoxSet":
+				imageMedia = true
+			}
+			if mediaID(id) && imageMedia {
 				if tags, ok := x["ImageTags"].(map[string]any); ok {
 					for image, native := range tags {
 						switch strings.ToLower(image) {
