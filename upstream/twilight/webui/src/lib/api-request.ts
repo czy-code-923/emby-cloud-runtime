@@ -353,6 +353,9 @@ function buildHttpErrorMessage(
   }
   if (status === 502 || status === 503 || status === 504) {
     if (backendErrorCode === "MEDIA_SEARCH_SOURCE_FAILED" && backendMessage) return backendMessage;
+    // SMTP failures have a sanitized business response. They do not mean the
+    // API or reverse proxy is unavailable; preserve the mail-specific advice.
+    if (backendErrorCode === "EMAIL_SEND_FAILED" && backendMessage) return backendMessage;
     return `后端服务暂不可用 (${status})：${target}\n请确认 API 服务、反向代理或网关正在运行。`;
   }
   return backendMessage || `请求失败 (${status})：${target}`;
