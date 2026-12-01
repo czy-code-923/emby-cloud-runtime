@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"time"
 )
 
 type MediaDevice struct {
@@ -115,8 +116,25 @@ func (s *Store) NormalizeMediaDeviceIDs(uid int64, mappings map[string]string) e
 		}
 		beforeDevices := append([]MediaDevice{}, u.MediaDevices...)
 		beforeRevoked := append([]string{}, u.MediaRevokedDevices...)
+		// A freshly authenticated reported ID may still have a legacy numeric
+		// tombstone. Do not turn that obsolete alias back into a device ban.
+		directRevoked, registered, authenticated := map[string]bool{}, map[string]bool{}, map[string]bool{}
+		for _, id := range u.MediaRevokedDevices {
+			directRevoked[id] = true
+		}
+		for _, device := range u.MediaDevices {
+			registered[device.ID] = true
+		}
+		for _, login := range s.state.MediaClientLogins {
+			if login.EmbyID == u.EmbyID && login.ExpiresAt > time.Now().Unix() {
+				authenticated[login.DeviceID] = true
+			}
+		}
 		revoked := map[string]bool{}
 		for _, id := range u.MediaRevokedDevices {
+			if next := mappings[id]; next != "" && next != id && registered[next] && authenticated[next] && !directRevoked[next] {
+				continue
+			}
 			revoked[id] = true
 			if next := mappings[id]; next != "" {
 				revoked[next] = true

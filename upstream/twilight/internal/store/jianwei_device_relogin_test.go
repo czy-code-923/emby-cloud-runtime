@@ -53,3 +53,32 @@ func TestJianweiDeviceReadmissionAtomicQuotaAndIsolation(t *testing.T) {
 		t.Fatal("relogin quota wrong", current.MediaDevices)
 	}
 }
+
+func TestJianweiDeviceReadmissionSurvivesLegacyNormalization(t *testing.T) {
+	s, u, _ := retentionFixture(t)
+	u, err := s.UpdateUser(u.UID, func(v *User) error { v.EmbyID = "legacy-viewer"; v.Active = true; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	limit := func(User) int { return 1 }
+	if err = s.ClaimMediaDevice(u.UID, "8", "old native ID", limit); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.RemoveMediaDevice(u.UID, "8"); err != nil {
+		t.Fatal(err)
+	}
+	mapping := map[string]string{"8": "reported-phone"}
+	if err = s.NormalizeMediaDeviceIDs(u.UID, mapping); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.AdmitMediaClientLogin(u.UID, strings.Repeat("d", 64), u.EmbyID, MediaDevice{ID: "reported-phone"}, limit); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.NormalizeMediaDeviceIDs(u.UID, mapping); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := s.User(u.UID)
+	if len(after.MediaDevices) != 1 || after.MediaDevices[0].ID != "reported-phone" || len(after.MediaRevokedDevices) != 0 {
+		t.Fatal("stale alias revoked a password-authenticated login", after.MediaDevices, after.MediaRevokedDevices)
+	}
+}
