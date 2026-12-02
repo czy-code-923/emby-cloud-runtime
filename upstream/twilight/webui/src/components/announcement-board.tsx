@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Clock3, Pin, Megaphone, Info, AlertTriangle, AlertOctagon } from "lucide-react";
 import { api, type Announcement } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
@@ -61,68 +61,18 @@ interface AnnouncementBoardProps {
   splitPinned?: boolean;
 }
 
-function AnnouncementCard({ ann, maxContentHeight = 300 }: { ann: Announcement; maxContentHeight?: number }) {
+function AnnouncementCard({ ann }: { ann: Announcement }) {
   const { t } = useI18n();
   const style = LEVEL_STYLES[ann.level] || LEVEL_STYLES.info;
   const Icon = style.icon;
-  const [contentExpanded, setContentExpanded] = useState(false);
-  const [needsCollapse, setNeedsCollapse] = useState(false);
-  const contentRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (contentRef.current) {
-      setNeedsCollapse(contentRef.current.scrollHeight > maxContentHeight + 8);
-    }
-  }, [ann.content, maxContentHeight]);
-
-  return (
-    <article className={`rounded-xl border p-4 ${style.cardClass}`}>
-      <header className="flex items-start gap-3">
-        <div className={`mt-0.5 shrink-0 ${style.iconClass}`}>
-          <Icon className="h-4 w-4" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            {ann.pinned && (
-              <Pin className="h-3.5 w-3.5 text-primary shrink-0" />
-            )}
-            {ann.title && (
-              <h3 className="text-sm font-bold leading-snug">{ann.title}</h3>
-            )}
-            <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-              {t(style.labelKey)}
-            </Badge>
-          </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            {formatTime(ann.created_at)}
-            {ann.updated_at && ann.updated_at !== ann.created_at && (
-              <> · {t("announcements.updatedAt", { time: formatTime(ann.updated_at) })}</>
-            )}
-            {ann.expires_at > 0 && (
-              <> · {t("announcements.expiresAt", { time: formatTime(ann.expires_at) })}</>
-            )}
-          </p>
-        </div>
-      </header>
-      <div
-        ref={contentRef}
-        className="mt-3 text-sm leading-relaxed break-words"
-        style={needsCollapse && !contentExpanded ? { maxHeight: maxContentHeight, overflow: "hidden" } : undefined}
-      >
-        <SafeAnnouncementContent content={ann.content} mode={ann.render_mode} />
-      </div>
-      {needsCollapse && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="mt-1 h-7 text-xs text-muted-foreground"
-          onClick={() => setContentExpanded(!contentExpanded)}
-        >
-          {contentExpanded ? t("announcements.collapse") : t("announcements.expand")}
-        </Button>
-      )}
-    </article>
-  );
+  return <details className={`group rounded-2xl border bg-card/70 shadow-sm ${style.cardClass}`}>
+    <summary className="flex min-h-20 cursor-pointer list-none items-center gap-3 rounded-2xl p-4 transition-colors hover:bg-white/30 [&::-webkit-details-marker]:hidden">
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/60 ${style.iconClass}`}><Icon className="h-4 w-4"/></span>
+      <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2">{ann.pinned&&<Pin className="h-3.5 w-3.5 shrink-0 text-primary"/>}<span className="text-sm font-semibold leading-relaxed">{ann.title||t("announcements.title")}</span><Badge variant="outline" className="px-1.5 py-0 text-[10px]">{t(style.labelKey)}</Badge></span><span className="mt-1 block text-xs text-muted-foreground">{formatTime(ann.created_at)}{ann.expires_at>0&&<> · {t("announcements.expiresAt",{time:formatTime(ann.expires_at)})}</>}</span></span>
+      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"/>
+    </summary>
+    <div className="mx-4 border-t border-border/50 py-4 text-sm leading-relaxed break-words"><SafeAnnouncementContent content={ann.content} mode={ann.render_mode}/></div>
+  </details>;
 }
 
 interface SectionProps {

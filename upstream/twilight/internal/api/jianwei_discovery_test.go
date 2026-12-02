@@ -58,6 +58,20 @@ func TestJianweiMemberRankIncludesMoviesAndWholeSeries(t *testing.T) {
 	if strings.Contains(w.Body.String(), "private-viewer") || strings.Contains(w.Body.String(), `"uid"`) {
 		t.Fatal("member rank exposed identity")
 	}
+	for _, filter := range []struct {
+		query, title string
+		count        int
+	}{
+		{"range=day&group_by=movie&sort_by=duration", "Film", 1},
+		{"range=month&group_by=series&sort_by=plays", "Series", 1},
+		{"range=all&group_by=combined&sort_by=duration", "Series", 2},
+	} {
+		w = httptest.NewRecorder()
+		a.handleMemberRank(w, httptest.NewRequest("GET", "/api/v2/miniapp/rank?"+filter.query, nil), nil)
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || len(result.Data.Items) != filter.count || result.Data.Items[0].Title != filter.title {
+			t.Fatal("rank filter mismatch", filter.query, w.Body)
+		}
+	}
 }
 
 func TestJianweiDiscoveryUsesBoundEmbyUserAndSafeProjection(t *testing.T) {

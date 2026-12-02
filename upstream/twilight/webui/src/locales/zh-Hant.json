@@ -3668,6 +3668,8 @@
     "playback": "Emby 播放入口"
   },
   "mini": {
+    "rankPeriod": "排行時間",
+    "rankCombined": "綜合榜",
     "brand": "见微 Emby",
     "member": "会员",
     "refresh": "刷新账户",

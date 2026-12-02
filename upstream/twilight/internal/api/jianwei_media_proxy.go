@@ -276,6 +276,9 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 				requested = itemParts[1]
 			}
 			a.enrichCompanionMedia(r.Context(), data, requested)
+			if strings.HasSuffix(path, "/views") || path == "/library/mediafolders" {
+				orderMediaLibraries(data)
+			}
 			a.projectCompanionStreamPaths(r, uri, data, requested)
 			a.signMediaImages(r, uri, data)
 			raw, e = json.Marshal(data)

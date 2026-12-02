@@ -3335,11 +3335,11 @@ class ApiClient {
     return this.request<MiniAccount>("/miniapp/account",{signal,cache:"no-store"},{cacheRead:false,dedupe:false,apiVersion:"v2"});
   }
   async shopCatalog(signal?:AbortSignal){return this.request<ShopCatalog>("/commerce/catalog",{signal,cache:"no-store"},{apiVersion:"v2",cacheRead:false,dedupe:false});}
-  async miniBrowse<T>(section:"announcements"|"rank"|"favorites"|"library",page=1,q="",signal?:AbortSignal){
+  async miniBrowse<T>(section:"announcements"|"rank"|"favorites"|"library",page=1,q="",signal?:AbortSignal,rank?:{range:string;group_by:string;sort_by:string}){
     const query=new URLSearchParams({page:String(page),q});const options={signal,cache:"no-store" as const};const extra={apiVersion:"v2" as const,cacheRead:false,dedupe:false};
     switch(section){
       case "announcements":return this.request<T>(`/miniapp/announcements?${query}`,options,extra);
-      case "rank":return this.request<T>("/miniapp/rank",options,extra);
+      case "rank":return this.request<T>(`/miniapp/rank${rank?"?"+new URLSearchParams(rank):""}`,options,extra);
       case "favorites":return this.request<T>(`/miniapp/favorites?${query}`,options,extra);
       case "library":return this.request<T>(`/miniapp/library?${query}`,options,extra);
     }

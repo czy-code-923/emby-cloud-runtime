@@ -3668,6 +3668,8 @@
     "playback": "Emby playback entrance"
   },
   "mini": {
+    "rankPeriod": "Period",
+    "rankCombined": "All titles",
     "brand": "Jianwei Emby",
     "member": "Member",
     "refresh": "Refresh account",

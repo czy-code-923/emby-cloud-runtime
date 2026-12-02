@@ -34,6 +34,14 @@ func (a *App) handleMemberRank(w http.ResponseWriter, r *http.Request, _ Params)
 	// A small, cached public projection never includes full names, tokens,
 	// internal URLs or administrator-only refresh controls.
 	q := playRankRequest{rangeKey: "week", since: playRankWindow(time.Now(), "week"), limit: 20, groupBy: playRankGroupSeries, sortBy: playRankSortPlays}
+	if r.URL.Query().Get("range") != "" {
+		parsed := playRankQuery(r)
+		q.rangeKey, q.since = parsed.rangeKey, parsed.since
+	}
+	if r.URL.Query().Get("sort_by") == playRankSortDuration {
+		q.sortBy = playRankSortDuration
+	}
+	group := r.URL.Query().Get("group_by")
 	data := a.playRankData(r.Context(), q, false, false)
 	media, _ := data["media"].([]map[string]any)
 	q.groupBy = playRankGroupMovie
@@ -41,8 +49,18 @@ func (a *App) handleMemberRank(w http.ResponseWriter, r *http.Request, _ Params)
 	movieRows, _ := movies["media"].([]map[string]any)
 	// Copy before sorting; both source slices belong to the shared rank cache.
 	combined := append(append([]map[string]any{}, media...), movieRows...)
+	if group == playRankGroupSeries {
+		combined = append([]map[string]any{}, media...)
+	} else if group == playRankGroupMovie {
+		combined = append([]map[string]any{}, movieRows...)
+	} else {
+		group = "combined"
+	}
 	sort.SliceStable(combined, func(i, j int) bool {
 		left, right := combined[i], combined[j]
+		if q.sortBy == playRankSortDuration && numeric(left["duration"]) != numeric(right["duration"]) {
+			return numeric(left["duration"]) > numeric(right["duration"])
+		}
 		if numeric(left["plays"]) != numeric(right["plays"]) {
 			return numeric(left["plays"]) > numeric(right["plays"])
 		}
@@ -58,9 +76,9 @@ func (a *App) handleMemberRank(w http.ResponseWriter, r *http.Request, _ Params)
 		if strings.HasPrefix(poster, "/api/v2/emby/items/") && strings.HasSuffix(poster, "/image") {
 			id = strings.TrimSuffix(strings.TrimPrefix(poster, "/api/v2/emby/items/"), "/image")
 		}
-		items = append(items, map[string]any{"poster_url": memberMediaImageURL(id), "title": m["title"], "plays": m["plays"], "duration": m["duration"], "viewers": m["viewers"]})
+		items = append(items, map[string]any{"poster_url": memberMediaImageURL(id), "title": m["title"], "plays": m["plays"], "duration": m["duration"], "viewers": m["viewers"], "media_type": m["media_type"], "episodes": m["episodes"]})
 	}
-	ok(w, "OK", map[string]any{"items": items, "range": "week", "updated_at": data["updated_at"]})
+	ok(w, "OK", map[string]any{"items": items, "range": q.rangeKey, "group_by": group, "sort_by": q.sortBy, "updated_at": data["updated_at"]})
 }
 
 type memberLibraryItem struct {
