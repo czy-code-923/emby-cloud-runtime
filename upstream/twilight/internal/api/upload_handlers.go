@@ -12,6 +12,7 @@ package api
 //     域是因为它们共享同一个文件名模式正则。
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -550,7 +551,9 @@ func (a *App) handleUploadAuthBackground(w http.ResponseWriter, r *http.Request,
 		failWithCode(w, http.StatusInternalServerError, ErrUploadSaveFailed, "保存文件失败")
 		return
 	}
-	info, status, message := a.patchConfigSections("", map[string]any{"Global": map[string]any{"auth_background_url": "/system/auth-background"}})
+	// Version the browser URL by content: replacing a fixed filename must not reuse a cached image.
+	backgroundURL := fmt.Sprintf("/system/auth-background?v=%x", sha256.Sum256(data))
+	info, status, message := a.patchConfigSections("", map[string]any{"Global": map[string]any{"auth_background_url": backgroundURL}})
 	if status != http.StatusOK {
 		if hadPrevious {
 			_ = store.WriteFileAtomicSync(filePath, previous, 0o600)
@@ -568,7 +571,7 @@ func (a *App) handleUploadAuthBackground(w http.ResponseWriter, r *http.Request,
 	}
 	a.audit(r, "upload_auth_background", "admin", 0, map[string]any{"filename": filename, "bytes": len(data), "content_type": contentType})
 	ok(w, "上传成功", map[string]any{
-		"url":      "/system/auth-background",
+		"url":      backgroundURL,
 		"filename": filename,
 		"reload":   info["reload"],
 	})

@@ -2,12 +2,16 @@ package api
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/prejudice-studio/twilight/internal/config"
@@ -37,7 +41,7 @@ func uploadAuthBackgroundForTest(t *testing.T, app *App, cookie *http.Cookie, da
 }
 
 // 上传登录页背景必须真的写盘，公开端点能取回同一份字节；换扩展名时旧档在成功后才删除。
-func TestAuthBackgroundUploadWritesFile(t *testing.T) {
+func TestJianweiAuthBackgroundUploadWritesFile(t *testing.T) {
 	app := newTestApp(t)
 	app.cfg().ConfigFile = filepath.Join(app.cfg().DatabaseDir, "config.toml")
 	// 配置里显式写上传目录与数据库路径，热重载后仍指向本测试的临时目录。
@@ -69,6 +73,38 @@ func TestAuthBackgroundUploadWritesFile(t *testing.T) {
 	get := doJSON(app, http.MethodGet, "/api/v2/system/auth-background", "", nil)
 	if get.Code != http.StatusOK || !bytes.Equal(get.Body.Bytes(), testPNGBytes) {
 		t.Fatalf("public background status=%d body=%q", get.Code, get.Body.Bytes())
+	}
+	var first struct {
+		Data struct {
+			URL string `json:"url"`
+		} `json:"data"`
+	}
+	if err = json.Unmarshal(rr.Body.Bytes(), &first); err != nil {
+		t.Fatal(err)
+	}
+	expected := fmt.Sprintf("/system/auth-background?v=%x", sha256.Sum256(testPNGBytes))
+	if first.Data.URL != expected || app.cfg().AuthBackgroundURL != expected {
+		t.Fatal("upload did not version the saved URL", first.Data.URL, app.cfg().AuthBackgroundURL)
+	}
+	second := append(append([]byte{}, testPNGBytes...), byte('2'))
+	rr = uploadAuthBackgroundForTest(t, app, findCookie(cookies, "twilight_session"), second)
+	if rr.Code != 200 {
+		t.Fatal(rr.Code, rr.Body.String())
+	}
+	var next struct {
+		Data struct {
+			URL string `json:"url"`
+		} `json:"data"`
+	}
+	if err = json.Unmarshal(rr.Body.Bytes(), &next); err != nil {
+		t.Fatal(err)
+	}
+	if next.Data.URL == first.Data.URL || app.cfg().AuthBackgroundURL != next.Data.URL {
+		t.Fatal("replacement reused the old cached URL")
+	}
+	get = doJSON(app, http.MethodGet, strings.Replace(next.Data.URL, "/system/", "/api/v2/system/", 1), "", nil)
+	if get.Code != 200 || !bytes.Equal(get.Body.Bytes(), second) {
+		t.Fatal("versioned public resource did not return replacement")
 	}
 }
 
