@@ -2139,3 +2139,7 @@ V2 签到资源为 `GET /api/v2/signin/summary`、`POST /api/v2/signin`、`POST 
 ### 设备释放后重新登录（v0.17.3）
 
 设备释放仍通过本人安全码验证并撤销旧token许可；DeviceId不再永久禁用。经过Emby正确密码认证的登录，在同一CAS内核验总配额、清除该ID的释放墓碑、登记设备和保存token。错误密码、超额及旧设备导入不能恢复释放记录。旧版本释放记录兼容此流程。
+
+### v0.19 后台检索与记录管理
+
+GET /api/v2/admin/settings-index只返回配置标签、说明与定位链接及注册容量摘要（管理员鉴权，不含配置值）。GET /api/v2/admin/records/{scheduler|drafts|runtime|orders}返回有界脱敏历史，DELETE /api/v2/admin/records/{kind}/{id}需要record-delete意图、当前管理员密码和revision摘要；运行/调度检查点/可回滚配置/活动交易受保护。orders为管理员归档，保留真实业务数据。POST /api/v2/admin/telegram/promotion/example需要promotion-example意图，只向当前绑定管理员的Bot私聊发送示例。promotion ID与内容摘要存于用户字段，关闭配置撤下已有推广消息，不广播。

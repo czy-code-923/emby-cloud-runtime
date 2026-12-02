@@ -1094,6 +1094,14 @@ export default function AdminConfigPage() {
     new Set()
   );
   const [activeSection, setActiveSection] = useState("");
+  useEffect(() => {
+    if (!schema) return;
+    const find = new URLSearchParams(window.location.search).get("find");
+    if (!find) return;
+    setSearchText(find.slice(0, 100));
+    setExpandedSections(new Set(schema.sections.map(section => section.key)));
+  }, [schema]);
+
   const [showSaveDialog, setShowSaveDialog] = useState(false);
 
   const [configBackups, setConfigBackups] = useState<ConfigBackup[]>([]);

@@ -13,7 +13,7 @@ import (
 )
 
 // Keep the built-in hero available when Telegram cannot fetch the Cloudflare
-// public URL. Custom advertisements continue to use their configured artwork.
+// public URL. Promotion artwork is sent separately and never replaces this hero.
 //
 //go:embed assets/jianwei-panel-v4.png
 var memberHeroPNG []byte

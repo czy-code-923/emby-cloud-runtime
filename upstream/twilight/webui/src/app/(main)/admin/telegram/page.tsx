@@ -1,4 +1,5 @@
 "use client";
+import {PromotionHelp} from "@/components/admin/promotion-help";
 
 import {TelegramChatHealth} from "@/components/admin/telegram-chat-health";
 import {Input} from "@/components/ui/input";
@@ -241,6 +242,7 @@ export default function AdminTelegramPage() {
         </CardContent>
       </Card>
 
+      <PromotionHelp/>
       <AdminConfigSections
         sectionKeys={["Global", "Telegram"]}
         sectionFieldKeys={{ Global: ["telegram_mode", "force_bind_telegram"], Telegram: [...TELEGRAM_BASE_FIELDS] }}

@@ -30,7 +30,7 @@ func controlModules() []controlModule {
 		{"payments_fulfillment", "收款退款对账", "/admin/finance", []string{}, "人工核款、来源退款、日对账"},
 		{"telegram_links", "Telegram", "/admin/telegram", []string{"Telegram"}, "机器人、横图、菜单及Mini App"},
 		{"content_clients", "内容与客户端", "/admin/announcements", []string{"Client", "Help"}, "公告、帮助与客户端策略"},
-		{"media", "媒体与求片", "/admin/requests", []string{"Global"}, "人工求片；自动下载追新后续独立部署"},
+		{"media", "媒体与求片", "/admin/requests", []string{"Global"}, "求片审核、季集范围与独立媒体管家自动进度同步"},
 		{"storage_routes", "网盘与线路", "/admin/config", []string{"Emby", "OpenStrm"}, "普通与白名单线路；凭据在专用配置页仅写入"},
 		{"devices_sessions", "设备与会话", "/admin/device-audit", []string{"DeviceLimit"}, "登录设备、播放会话、配额和停用"},
 		{"abuse_rules", "防滥用策略", "/admin/security", []string{"Security", "RateLimit"}, "鉴权保持强制，准入与频率策略"},

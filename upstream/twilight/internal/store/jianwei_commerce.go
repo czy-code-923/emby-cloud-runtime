@@ -61,6 +61,7 @@ type PaymentChannel struct {
 	Version      int64  `json:"version"`
 }
 type ShopOrder struct {
+	AdminArchivedAt       int64           `json:"admin_archived_at,omitempty"`
 	AdminNotified         map[int64]int64 `json:"admin_notified,omitempty"`
 	AdminNotifyLeaseUntil int64           `json:"admin_notify_lease_until,omitempty"`
 	EntitlementSourceID   string          `json:"entitlement_source_id,omitempty"`

@@ -39,6 +39,7 @@ func init() {
 
 func (a *App) telegramMemberPanel(ctx context.Context, chatID int64, user store.User) {
 	cfg := a.cfg()
+	a.syncMemberPromotion(ctx, user, false)
 	text := "见微 Emby · 微光影院\n小见世界，细看生活。\n欢迎进入用户面板。\n签到、续期与设备，一处处理。\n点击「我的账户」查看 Emby 详情。\n请选择下方功能。"
 	if user.EmbyID == "" {
 		registration := memberRegistrationText(a.memberRegistration())
@@ -47,9 +48,6 @@ func (a *App) telegramMemberPanel(ctx context.Context, chatID int64, user store.
 		} else {
 			text = "见微 Emby · 微光影院\n· 📊 当前状态 | 未注册\n" + registration + "\n请先使用注册码，再开通媒体账号。\n请选择下方功能。"
 		}
-	}
-	if cfg.TelegramBannerEnabled && strings.TrimSpace(cfg.TelegramBannerText) != "" {
-		text = "推广 · 推荐内容\n" + truncateString(cfg.TelegramBannerText, 160) + "\n\n" + text
 	}
 	rows := [][]map[string]any{{memberButton("👤 我的账户", "/account"), memberButton("🎞 服务状态", "/service")}}
 	entry := memberButton("🧭 账号线路", "/lines")
@@ -68,11 +66,6 @@ func (a *App) telegramMemberPanel(ctx context.Context, chatID int64, user store.
 	}
 	if len(links) > 0 {
 		rows = append(rows, links)
-	}
-	if cfg.TelegramBannerEnabled {
-		if target := publicHTTPSURL(cfg.TelegramBannerURL); target != "" {
-			rows = append(rows, []map[string]any{{"text": "推广 · 了解更多", "url": target}})
-		}
 	}
 	rows = append(rows, []map[string]any{memberButton("更多服务", "/more"), memberButton("刷新主面板", "/panel")})
 	a.sendMemberHero(ctx, chatID, text, rows)

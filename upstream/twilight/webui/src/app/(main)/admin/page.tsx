@@ -1,4 +1,5 @@
 "use client";
+import {AdminSettingsSearch} from "@/components/admin/settings-search";
 
 import Link from "next/link";
 import {
@@ -62,6 +63,7 @@ export default function AdminIndexPage() {
 
   return (
     <div className="space-y-8">
+      <AdminSettingsSearch/>
       <div>
         <h1 className="text-2xl font-semibold">{t("adminNav.title")}</h1>
         <p className="text-sm text-muted-foreground mt-1">{t("adminNav.description")}</p>

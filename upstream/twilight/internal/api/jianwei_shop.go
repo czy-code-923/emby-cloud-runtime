@@ -270,6 +270,15 @@ func (a *App) handleShopPaymentSubmit(w http.ResponseWriter, r *http.Request, p 
 func (a *App) handleAdminShop(w http.ResponseWriter, r *http.Request, _ Params) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	orders := a.store().ShopOrders(0, true)
+	if r.URL.Query().Get("include_archived") != "1" {
+		visible := make([]store.ShopOrder, 0, len(orders))
+		for _, o := range orders {
+			if o.AdminArchivedAt == 0 {
+				visible = append(visible, o)
+			}
+		}
+		orders = visible
+	}
 	items := []map[string]any{}
 	page, start, end := shopPage(r, len(orders))
 	for _, o := range orders[start:end] {

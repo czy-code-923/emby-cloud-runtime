@@ -3351,6 +3351,10 @@ class ApiClient {
   async miniRetentionWithdraw(){return this.request("/miniapp/retention/withdraw",{method:"POST",headers:{"X-Twilight-Intent":"miniapp-action"},body:"{}"},{apiVersion:"v2",cacheRead:false,dedupe:false});}
   async adminFinance<T>(date:string,signal?:AbortSignal){return this.request<T>(`/admin/finance?date=${encodeURIComponent(date)}`,{signal,cache:"no-store"},{apiVersion:"v2",cacheRead:false,dedupe:false});}
   async financeAction(body:Record<string,unknown>){return this.request("/admin/finance/actions",{method:"POST",headers:{"X-Twilight-Client":"webui","X-Twilight-Intent":"shop-admin"},body:JSON.stringify(body)},{apiVersion:"v2",cacheRead:false,dedupe:false});}
+  async adminSettingsIndex<T>(signal?:AbortSignal){return this.request<T>("/admin/settings-index",{signal,cache:"no-store"},{apiVersion:"v2",cacheRead:false});}
+  async adminRecords<T>(kind:string,signal?:AbortSignal){return this.request<T>(`/admin/records/${encodeURIComponent(kind)}`,{signal,cache:"no-store"},{apiVersion:"v2",cacheRead:false});}
+  async deleteAdminRecord(kind:string,id:string,revision:string,password:string){return this.request(`/admin/records/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`,{method:"DELETE",body:JSON.stringify({revision,password})},{apiVersion:"v2",intent:"record-delete"});}
+  async promotionExample(){return this.request("/admin/telegram/promotion/example",{method:"POST",body:"{}"},{apiVersion:"v2",intent:"promotion-example"});}
   async adminControl<T>(signal?:AbortSignal){return this.request<T>("/admin/control",{signal,cache:"no-store"},{apiVersion:"v2",cacheRead:false,dedupe:false});}
   async controlPreview(body:Record<string,unknown>){return this.request("/admin/control/preview",{method:"POST",headers:{"X-Twilight-Client":"webui","X-Twilight-Intent":"control-admin"},body:JSON.stringify(body)},{apiVersion:"v2",cacheRead:false,dedupe:false});}
   async controlApply(body:Record<string,unknown>){return this.request("/admin/control/apply",{method:"POST",headers:{"X-Twilight-Client":"webui","X-Twilight-Intent":"control-admin"},body:JSON.stringify(body)},{apiVersion:"v2",cacheRead:false,dedupe:false});}

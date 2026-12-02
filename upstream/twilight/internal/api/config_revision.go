@@ -122,7 +122,7 @@ func (a *App) editConfig(expected string, edit func(configEditSnapshot) (string,
 }
 
 func (a *App) patchConfigSections(expected string, sections map[string]any) (map[string]any, int, string) {
-	return a.editConfig(expected, func(snapshot configEditSnapshot) (string, error) {
+	data, status, message := a.editConfig(expected, func(snapshot configEditSnapshot) (string, error) {
 		values := configValues(snapshot.file)
 		for _, section := range configSectionDefs() {
 			fields, _ := sections[section.Key].(map[string]any)
@@ -140,6 +140,20 @@ func (a *App) patchConfigSections(expected string, sections map[string]any) (map
 		ensureTicketDefaults(values)
 		return mergeConfigTOML(snapshot.content, values)
 	})
+	if status == 200 {
+		if fields, ok := sections["Telegram"].(map[string]any); ok {
+			changed := false
+			for _, key := range []string{"banner_enabled", "banner_text", "banner_url", "banner_image_url"} {
+				if _, found := fields[key]; found {
+					changed = true
+				}
+			}
+			if changed {
+				go a.refreshExistingPromotions()
+			}
+		}
+	}
+	return data, status, message
 }
 
 func failConfigEdit(w http.ResponseWriter, status int, message string) {

@@ -381,9 +381,6 @@ func (a *App) sendMemberHero(ctx context.Context, chatID int64, text string, row
 	if photo != "" && (photo == strings.TrimRight(cfg.PublicBaseURL, "/")+"/brand/jianwei-panel.png" || photo == strings.TrimRight(cfg.PublicBaseURL, "/")+"/brand/jianwei-panel-v2.png" || photo == strings.TrimRight(cfg.PublicBaseURL, "/")+"/brand/jianwei-panel-v3.png") {
 		photo = strings.TrimRight(cfg.PublicBaseURL, "/") + "/brand/jianwei-panel-v4.png"
 	}
-	if cfg.TelegramBannerEnabled && publicHTTPSURL(cfg.TelegramBannerImageURL) != "" {
-		photo = publicHTTPSURL(cfg.TelegramBannerImageURL)
-	}
 	if photo == "" && publicHTTPSURL(cfg.PublicBaseURL) != "" {
 		photo = strings.TrimRight(cfg.PublicBaseURL, "/") + "/brand/jianwei-panel-v4.png"
 	}

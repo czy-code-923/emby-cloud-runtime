@@ -4360,5 +4360,49 @@
     "miniHint": "Manage daily requests, subscriptions, resource searches and library imports.",
     "open": "Manage media workflows",
     "back": "Back to member panel"
-  }
+  },
+  "v19": {
+    "searchTitle": "Search settings and features",
+    "searchHint": "Search labels, descriptions or keys: promotion, registration, certificates",
+    "noMatches": "No matching records or settings",
+    "capacity": "Emby registration limit",
+    "registered": "Registered",
+    "reserved": "Reserved",
+    "remaining": "Available",
+    "unlimited": "Unlimited",
+    "configure": "Change limit",
+    "recordsTitle": "Records and cleanup",
+    "promotionTitle": "Custom promotions and Telegram sponsored ads",
+    "promotionHelp": "Telegram controls the native sponsored bar. Bot API cannot customize it or add swipe navigation. Custom pinned messages and Mini App cards are separate from the branded hero. Disabling removes tracked messages without broadcasting to untouched chats. Telegram deletion age limits may require manual removal.",
+    "telegramDocs": "Telegram advertising documentation",
+    "promotionExample": "Send example to my private bot chat",
+    "recordsHelp": "补齐历史记录清理入口。可删除任务历史、未应用或已结束配置草稿和持久化运行日志；订单仅归档已关闭历史。每次操作核验管理员密码并审计，运行中任务与仍可回滚的配置记录受保护。各业务记录的删除仍在对应页面。每类显示最近100条。",
+    "recordCategory": "Record category",
+    "recordSearch": "Search ID, name or status",
+    "protectedRecord": "此记录正在使用或仍有未完成业务，不能删除",
+    "archive": "Remove from order list",
+    "archiveHelp": "只归档管理员列表中的已关闭订单，用户记录、卡码、收付款和退款凭据继续保留，可在本页查看archived记录。",
+    "deleteHelp": "Delete this historical record? This cannot be undone. Task schedules and current configuration are retained.",
+    "financeBoundary": "钱包流水、核款和退款凭证保留用于对账；通过财务流程冲正或退款，不能抹去账务事实。",
+    "recordKinds": {
+        "scheduler": "定时任务执行历史",
+        "drafts": "配置草稿与历史回执",
+        "runtime": "持久化运行日志",
+        "orders": "已关闭订单归档"
+    },
+    "recordLinks": {
+        "users": "用户",
+        "codes": "卡码",
+        "announcements": "公告",
+        "requests": "求片",
+        "audit": "操作审计",
+        "violations": "违规记录",
+        "email": "邮箱验证",
+        "bangumi": "Bangumi日志",
+        "backups": "备份",
+        "certificates": "域名证书",
+        "tickets": "工单",
+        "identity": "身份权益"
+    }
+}
 }

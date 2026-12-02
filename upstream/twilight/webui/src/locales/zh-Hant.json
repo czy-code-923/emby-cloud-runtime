@@ -4360,5 +4360,49 @@
     "miniHint": "日常求片執行、追新訂閱、資源檢索和刮削入庫。",
     "open": "管理媒體工作流程",
     "back": "返回會員面板"
-  }
+  },
+  "v19": {
+    "searchTitle": "设置与功能总搜索",
+    "searchHint": "搜索名称、用途或配置键，例如：广告、注册人数、证书、求片",
+    "noMatches": "没有匹配的记录或设置",
+    "capacity": "Emby 总注册上限",
+    "registered": "已注册",
+    "reserved": "预留席位",
+    "remaining": "可注册",
+    "unlimited": "不限",
+    "configure": "调整上限",
+    "recordsTitle": "记录管理与清理",
+    "promotionTitle": "自定义推广与 Telegram 原生广告",
+    "promotionHelp": "带“广告／这是什么？”的顶部悬浮栏由 Telegram 广告平台控制，Bot API不能自定义或左右滑动。这里管理独立推广消息（私聊置顶）和Mini App推广卡，主面板品牌横图独立保留。保存关闭后撤下已登记推广消息，聊天中未展示过的用户不会收到群发。Telegram消息超出可删除时限时可能需用户手动删除。",
+    "telegramDocs": "Telegram 官方广告说明",
+    "promotionExample": "发送示例到我的机器人私聊",
+    "recordsHelp": "补齐历史记录清理入口。可删除任务历史、未应用或已结束配置草稿和持久化运行日志；订单仅归档已关闭历史。每次操作核验管理员密码并审计，运行中任务与仍可回滚的配置记录受保护。各业务记录的删除仍在对应页面。每类显示最近100条。",
+    "recordCategory": "记录类别",
+    "recordSearch": "搜索编号、名称或状态",
+    "protectedRecord": "此记录正在使用或仍有未完成业务，不能删除",
+    "archive": "从订单列表移除",
+    "archiveHelp": "只归档管理员列表中的已关闭订单，用户记录、卡码、收付款和退款凭据继续保留，可在本页查看archived记录。",
+    "deleteHelp": "确认删除这条历史记录？删除后不能撤销，不会删除任务计划或当前业务配置。",
+    "financeBoundary": "钱包流水、核款和退款凭证保留用于对账；通过财务流程冲正或退款，不能抹去账务事实。",
+    "recordKinds": {
+        "scheduler": "定时任务执行历史",
+        "drafts": "配置草稿与历史回执",
+        "runtime": "持久化运行日志",
+        "orders": "已关闭订单归档"
+    },
+    "recordLinks": {
+        "users": "用户",
+        "codes": "卡码",
+        "announcements": "公告",
+        "requests": "求片",
+        "audit": "操作审计",
+        "violations": "违规记录",
+        "email": "邮箱验证",
+        "bangumi": "Bangumi日志",
+        "backups": "备份",
+        "certificates": "域名证书",
+        "tickets": "工单",
+        "identity": "身份权益"
+    }
+}
 }

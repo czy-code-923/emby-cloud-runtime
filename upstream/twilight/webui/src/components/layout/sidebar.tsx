@@ -94,6 +94,7 @@ export const adminNavItems: SidebarNavItem[] = [
   { href: "/admin/bangumi", labelKey: "v8.bangumiTasks", icon: BookOpen, category: "service" },
   { href: "/admin/email", labelKey: "navigation.emailAdmin", icon: Mail, category: "service" },
   {href:"/admin/control",labelKey:"v8.featureControl",icon:LayoutDashboard, category: "system" },
+  {href:"/admin/records",labelKey:"v19.recordsTitle",icon:ScrollText,category:"system"},
   { href: "/admin/entries", labelKey: "entrySettings.title", icon: Network, category: "system" },
   { href: "/admin/config", labelKey: "v8.advancedConfig", icon: FileCode, category: "system" },
   { href: "/admin/updates", labelKey: "deploymentUpdate.title", icon: Download, category: "system" },
