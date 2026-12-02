@@ -179,7 +179,7 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 		}
 	}
 	report := a.authenticatedPlaybackReport(r, uri, p.UID)
-	if p.UID > 0 && (r.Method == http.MethodGet && mediaDirectItem(uri) != "" || report != nil && !report.Stopped) {
+	if p.UID > 0 && ((r.Method == http.MethodGet || r.Method == http.MethodHead) && mediaDirectItem(uri) != "" || report != nil && !report.Stopped) {
 		item := mediaDirectItem(uri)
 		token, device, _ := mediaAuthFields(r, uri)
 		if login, ok := a.store().MediaClientLogin(a.mediaTokenHash(token)); ok && device == "" {
