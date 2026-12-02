@@ -183,6 +183,7 @@ type State struct {
 }
 
 type User struct {
+	TelegramPromotionChat  int64                  `json:"telegram_promotion_chat,omitempty"`
 	TelegramPromotionID    int64                  `json:"telegram_promotion_id,omitempty"`
 	TelegramPromotionHash  string                 `json:"telegram_promotion_hash,omitempty"`
 	WhitelistUntil         int64                  `json:"whitelist_until,omitempty"`

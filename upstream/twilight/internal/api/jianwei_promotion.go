@@ -37,6 +37,10 @@ func (a *App) syncMemberPromotion(ctx context.Context, user store.User, example 
 		image = ""
 	}
 	old := u.TelegramPromotionID
+	// Message identifiers belong to one chat, including after Telegram rebind.
+	if u.TelegramPromotionChat != u.TelegramID {
+		old = 0
+	}
 	remove := func(id int64) {
 		if id > 0 {
 			_, _ = telegramPostResult[telegramDiscardResult](a, ctx, "unpinChatMessage", map[string]any{"chat_id": u.TelegramID, "message_id": id}, 5*time.Second)
@@ -44,9 +48,14 @@ func (a *App) syncMemberPromotion(ctx context.Context, user store.User, example 
 		}
 	}
 	if !enabled {
-		if old > 0 {
+		if u.TelegramPromotionID > 0 {
 			remove(old)
-			_, err := a.store().UpdateUser(u.UID, func(v *store.User) error { v.TelegramPromotionID = 0; v.TelegramPromotionHash = ""; return nil })
+			_, err := a.store().UpdateUser(u.UID, func(v *store.User) error {
+				v.TelegramPromotionChat = 0
+				v.TelegramPromotionID = 0
+				v.TelegramPromotionHash = ""
+				return nil
+			})
 			return err
 		}
 		return nil
@@ -85,6 +94,7 @@ func (a *App) syncMemberPromotion(ctx context.Context, user store.User, example 
 		if v.TelegramID != u.TelegramID {
 			return store.ErrConflict
 		}
+		v.TelegramPromotionChat = u.TelegramID
 		v.TelegramPromotionID = sent.ID
 		v.TelegramPromotionHash = hash
 		return nil

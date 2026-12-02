@@ -94,3 +94,51 @@ func TestJianweiSettingsIndexDoesNotReturnValues(t *testing.T) {
 		t.Fatal(w.Code, w.Body)
 	}
 }
+func TestJianweiPromotionNeverReusesMessageAcrossTelegramRebind(t *testing.T) {
+	a := newTestApp(t)
+	a.cfg().TelegramMode = true
+	a.cfg().TelegramBotToken = "fixture"
+	a.cfg().TelegramBannerEnabled = true
+	a.cfg().TelegramBannerText = "fixture promotion"
+	sent, removed := 0, 0
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "deleteMessage") || strings.HasSuffix(r.URL.Path, "unpinChatMessage") {
+			removed++
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "sendMessage") {
+			sent++
+			w.Write([]byte(`{"ok":true,"result":{"message_id":901}}`))
+		} else {
+			w.Write([]byte(`{"ok":true,"result":true}`))
+		}
+	}))
+	defer remote.Close()
+	a.cfg().TelegramAPIURL = remote.URL
+	u, err := a.store().CreateUser(store.User{Username: "promotion-rebound", Active: true, Role: store.RoleAdmin, TelegramID: 90021, TelegramPromotionChat: 90020, TelegramPromotionID: 44, TelegramPromotionHash: "old-chat"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = a.syncMemberPromotion(context.Background(), u, false); err != nil {
+		t.Fatal(err)
+	}
+	if sent != 1 || removed != 0 {
+		t.Fatal("old-chat message reused", sent, removed)
+	}
+	u, _ = a.store().User(u.UID)
+	if u.TelegramPromotionChat != 90021 || u.TelegramPromotionID != 901 {
+		t.Fatal("new chat receipt missing")
+	}
+	u, err = a.store().UpdateUser(u.UID, func(v *store.User) error { v.TelegramID = 90022; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.cfg().TelegramBannerEnabled = false
+	if err = a.syncMemberPromotion(context.Background(), u, false); err != nil {
+		t.Fatal(err)
+	}
+	u, _ = a.store().User(u.UID)
+	if removed != 0 || u.TelegramPromotionID != 0 || u.TelegramPromotionChat != 0 {
+		t.Fatal("disable addressed another chat", removed, u.TelegramPromotionChat)
+	}
+}
