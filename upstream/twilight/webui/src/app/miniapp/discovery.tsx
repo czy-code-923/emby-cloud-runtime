@@ -14,8 +14,10 @@ interface DiscoveryData{items:DiscoveryItem[];page?:number;has_next?:boolean;tot
 export function Discovery({initial="announcements"}:{initial?:DiscoverySection}){
  const {t}=useI18n();const [section,setSection]=useState<DiscoverySection>(initial),[page,setPage]=useState(1),[query,setQuery]=useState(""),[search,setSearch]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [rankRange,setRankRange]=useState("week"),[rankGroup,setRankGroup]=useState("combined"),[rankSort,setRankSort]=useState("plays");
- const load=useCallback(async(signal?:AbortSignal)=>{if(section==="library"&&search.length<2)return {items:[]} as DiscoveryData;const r=await api.miniBrowse<DiscoveryData>(section,page,search,signal,{range:rankRange,group_by:rankGroup,sort_by:rankSort});if(!r.success||!r.data)throw new Error(r.message);return r.data},[section,page,search,rankRange,rankGroup,rankSort]);
- const {data,error,isLoading,execute}=useAsyncResource(load,{throwOnError:false});
+ const viewKey=JSON.stringify([section,page,search,rankRange,rankGroup,rankSort]);
+ const load=useCallback(async(signal?:AbortSignal)=>{if(section==="library"&&search.length<2)return {items:[],viewKey};const r=await api.miniBrowse<DiscoveryData>(section,page,search,signal,{range:rankRange,group_by:rankGroup,sort_by:rankSort});if(!r.success||!r.data)throw new Error(r.message);return {...r.data,viewKey}},[section,page,search,rankRange,rankGroup,rankSort,viewKey]);
+ const {data:loaded,error,isLoading,execute}=useAsyncResource(load,{throwOnError:false});
+ const data=!error&&loaded?.viewKey===viewKey?loaded:undefined;
  function choose(next:DiscoverySection){setSection(next);setPage(1);setNotice("")}
  async function toggle(item:DiscoveryItem){if(busy||typeof item.id!=="string")return;setBusy(true);setNotice("");try{const r=await api.miniFavorite(item.id,!item.favorite);if(!r.success)throw new Error(r.message);setNotice(r.message);await execute({throwOnError:false})}catch(e){setNotice(e instanceof Error?e.message:t("mini.failed"))}finally{setBusy(false)}}
  function submit(e:FormEvent){e.preventDefault();setSearch(query.trim());setPage(1)}
