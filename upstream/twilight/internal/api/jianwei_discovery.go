@@ -20,7 +20,7 @@ func (a *App) handleMemberAnnouncements(w http.ResponseWriter, r *http.Request, 
 	end := min(start+size, len(all))
 	items := []map[string]any{}
 	for _, item := range all[start:end] {
-		items = append(items, map[string]any{"id": item.ID, "title": item.Title, "content": truncateString(item.Content, 8000), "pinned": item.Pinned, "created_at": item.CreatedAt})
+		items = append(items, map[string]any{"id": item.ID, "title": item.Title, "content": truncateString(item.Content, 8000), "render_mode": item.RenderMode, "pinned": item.Pinned, "created_at": item.CreatedAt})
 	}
 	ok(w, "OK", map[string]any{"items": items, "page": page, "has_next": end < len(all)})
 }
