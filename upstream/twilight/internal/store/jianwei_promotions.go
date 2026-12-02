@@ -27,7 +27,7 @@ func (s *Store) Promotions() PromotionSettings {
 	return v
 }
 func (s *Store) SavePromotions(v PromotionSettings) error {
-	if len(v.Items) > 8 || v.Interval < 5 || v.Interval > 60 || v.BotInterval < 30 || v.BotInterval > 3600 {
+	if len(v.Items) > 8 || v.Interval < 5 || v.Interval > 60 || v.BotInterval < 5 || v.BotInterval > 3600 {
 		return ErrInvalid
 	}
 	s.mu.Lock()
@@ -42,6 +42,25 @@ func (s *Store) SavePromotions(v PromotionSettings) error {
 		}
 		next.Revision++
 		s.state.Promotions = next
+		return nil
+	})
+}
+
+// A flood wait is operational state, shared by api, scheduler and bot workers.
+// Never bump the administrator's promotion configuration revision for a retry.
+func (s *Store) PromotionRetryAt() int64 {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.state.PromotionRetryAt
+}
+
+func (s *Store) DelayPromotions(until int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.mutateAndSaveLocked(func() error {
+		if until > s.state.PromotionRetryAt {
+			s.state.PromotionRetryAt = until
+		}
 		return nil
 	})
 }

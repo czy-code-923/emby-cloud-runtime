@@ -202,7 +202,7 @@ func (a *App) handleSchedulerSchedule(w http.ResponseWriter, r *http.Request, pa
 		spec["minute"] = clamp(intValue(payload, "minute", 0), 0, 59)
 	} else {
 		spec["type"] = "interval"
-		spec["seconds"] = clamp(intValue(payload, "seconds", 3600), 30, 604800)
+		spec["seconds"] = clamp(intValue(payload, "seconds", 3600), schedulerIntervalFloor(jobID), 604800)
 	}
 	runtimeParams := a.schedulerRuntimeParamsFromPayload(jobID, payload)
 	schedule, err := a.store().SetSchedulerScheduleRevision(jobID, spec, runtimeParams, true, expected)

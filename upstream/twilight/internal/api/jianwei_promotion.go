@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"net/http"
@@ -17,6 +18,32 @@ import (
 )
 
 var memberPromotionMu sync.Mutex
+
+func promotionMessageMissing(err error) bool {
+	text := strings.ToLower(err.Error())
+	for _, known := range []string{"message to edit not found", "message_id_invalid", "message can't be edited", "there is no text in the message", "there is no media in the message"} {
+		if strings.Contains(text, known) {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *App) deferPromotion(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return err
+	}
+	wait := 15 * time.Second
+	if retry, limited := telegramRetryAfterFromError(err); limited {
+		wait = retry + time.Second
+	} else if strings.Contains(strings.ToLower(err.Error()), "too many requests") || strings.Contains(err.Error(), "429") {
+		wait = time.Minute
+	}
+	if saveErr := a.store().DelayPromotions(time.Now().Add(wait).Unix()); saveErr != nil {
+		return fmt.Errorf("promotion backoff persistence: %w", saveErr)
+	}
+	return err
+}
 
 // Telegram's pinned header only exposes an inline action for a single-button
 // keyboard. Keep navigation in the caption, leaving that action for the URL.
@@ -49,12 +76,12 @@ func (a *App) syncMemberPromotion(ctx context.Context, user store.User, example 
 func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, example bool, index int, restart ...bool) error {
 	fresh := len(restart) > 0 && restart[0]
 	manual := index >= 0 && !fresh && !example
-	now := time.Now().Unix()
 	if user.TelegramID <= 0 || !a.telegramAvailable() {
 		return nil
 	}
 	memberPromotionMu.Lock()
 	defer memberPromotionMu.Unlock()
+	now := time.Now().Unix()
 	u, exists := a.store().User(user.UID)
 	if !exists {
 		return store.ErrNotFound
@@ -65,7 +92,7 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 	enabled := u.Active && len(cards) > 0
 	if enabled {
 		if index < 0 {
-			index = int(now/int64(max(30, settings.BotInterval))) % len(cards)
+			index = int(now/int64(max(5, settings.BotInterval))) % len(cards)
 			if !fresh && u.TelegramPromotionHoldUntil > now {
 				for i, p := range cards {
 					if p.ID == u.TelegramPromotionSelected {
@@ -117,6 +144,12 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 		}
 		return nil
 	}
+	if a.store().PromotionRetryAt() > now {
+		if manual || fresh || example {
+			return fmt.Errorf("promotion updates temporarily paused by Telegram retry policy")
+		}
+		return nil
+	}
 	navigation := ""
 	if len(cards) > 1 && !example {
 		navigation = a.promotionNavigation(ctx, index, len(cards))
@@ -140,7 +173,7 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 		v.TelegramPromotionHoldUntil = 0
 		if manual {
 			v.TelegramPromotionSelected = cards[index].ID
-			v.TelegramPromotionHoldUntil = now + int64(max(30, settings.BotInterval))
+			v.TelegramPromotionHoldUntil = now + int64(max(15, settings.BotInterval))
 		} else if !fresh && !example && u.TelegramPromotionHoldUntil > now && cards[index].ID == u.TelegramPromotionSelected {
 			v.TelegramPromotionSelected = u.TelegramPromotionSelected
 			v.TelegramPromotionHoldUntil = u.TelegramPromotionHoldUntil
@@ -168,6 +201,10 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 				return nil
 			})
 			return e
+		} else if !promotionMessageMissing(e) {
+			// An unavailable API or flood wait does not mean the pin vanished.
+			// Re-sending here would fill history and intensify the rate limit.
+			return a.deferPromotion(ctx, e)
 		}
 	}
 	body := map[string]any{"chat_id": u.TelegramID, "text": caption, "parse_mode": "HTML", "disable_web_page_preview": true, "disable_notification": true, "reply_markup": map[string]any{"inline_keyboard": rows}}
@@ -182,7 +219,7 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 		ID int64 `json:"message_id"`
 	}](a, ctx, method, body, 8*time.Second)
 	if err != nil {
-		return err
+		return a.deferPromotion(ctx, err)
 	}
 	if sent.ID <= 0 {
 		return fmt.Errorf("promotion receipt missing")
@@ -232,9 +269,9 @@ func (a *App) refreshExistingPromotions() {
 	if a.store().Refresh() != nil {
 		return
 	}
-	a.rotateExistingPromotions(ctx)
+	_ = a.rotateExistingPromotions(ctx)
 }
-func (a *App) rotateExistingPromotions(ctx context.Context) {
+func (a *App) rotateExistingPromotions(ctx context.Context) error {
 	users := []store.User{}
 	for _, u := range a.store().ListUsers() {
 		if u.TelegramPromotionID > 0 {
@@ -243,21 +280,24 @@ func (a *App) rotateExistingPromotions(ctx context.Context) {
 	}
 	sort.Slice(users, func(i, j int) bool { return users[i].UID < users[j].UID })
 	if len(users) > 100 {
-		batch := int(time.Now().Unix()/int64(max(30, a.promotionSettings().BotInterval))) % ((len(users) + 99) / 100)
+		batch := int(time.Now().Unix()/int64(max(5, a.promotionSettings().BotInterval))) % ((len(users) + 99) / 100)
 		start := batch * 100
 		users = users[start:min(start+100, len(users))]
 	}
 	for _, u := range users {
 		if ctx.Err() != nil {
-			return
+			return ctx.Err()
 		}
 		if u.TelegramPromotionID > 0 {
-			_ = a.syncMemberPromotion(ctx, u, false)
+			if err := a.syncMemberPromotion(ctx, u, false); err != nil && !errors.Is(err, store.ErrConflict) {
+				return err
+			}
 			select {
 			case <-ctx.Done():
-				return
+				return ctx.Err()
 			case <-time.After(100 * time.Millisecond):
 			}
 		}
 	}
+	return nil
 }

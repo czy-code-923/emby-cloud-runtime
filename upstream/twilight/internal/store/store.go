@@ -122,6 +122,7 @@ type PostgresTargetStatus struct {
 
 type State struct {
 	Promotions              PromotionSettings                      `json:"promotions,omitempty"`
+	PromotionRetryAt        int64                                  `json:"promotion_retry_at,omitempty"`
 	PlaybackRoutes          PlaybackRouteState                     `json:"playback_routes,omitempty"`
 	Services                ServiceState                           `json:"services,omitempty"`
 	MediaRequestQuotas      map[int64]MediaRequestQuota            `json:"media_request_quotas,omitempty"`

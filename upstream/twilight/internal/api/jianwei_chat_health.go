@@ -156,9 +156,30 @@ func schedulerExecutionTimeout(job string) time.Duration {
 // otherwise a one-second claim delay turns a 30-second schedule into 60 seconds.
 func (a *App) schedulerPollSeconds() int {
 	seconds := clamp(a.cfg().SchedulerTickIntervalSeconds, 10, 300)
+	if a.cfg().SchedulerEnabled && len(activePromotions(a.promotionSettings())) > 1 {
+		promotion := a.schedulerTriggerSpec("promotion_rotation")
+		if asString(promotion["type"]) == "interval" && numeric(promotion["seconds"]) < 30 {
+			seconds = 1
+		}
+	}
 	spec := a.schedulerTriggerSpec("retention_watch")
 	if a.cfg().SchedulerEnabled && asString(spec["type"]) == "interval" && numeric(spec["seconds"]) <= 30 {
 		seconds = min(seconds, 10)
 	}
 	return seconds
+}
+
+func schedulerIntervalFloor(jobID string) int {
+	if jobID == "promotion_rotation" {
+		return 5
+	}
+	return 30
+}
+
+func schedulerIntervalSeconds(spec map[string]any, jobID ...string) int {
+	id := ""
+	if len(jobID) > 0 {
+		id = jobID[0]
+	}
+	return clamp(int(numeric(spec["seconds"])), schedulerIntervalFloor(id), 604800)
 }

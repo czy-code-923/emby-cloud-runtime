@@ -124,7 +124,7 @@ func (a *App) runDueSchedulerJobs(ctx context.Context) {
 			continue
 		}
 		trigger := "scheduler"
-		if !schedulerJobDueFromSnapshot(spec, now, overview.Runs[id]) {
+		if !schedulerJobDueFromSnapshot(spec, now, overview.Runs[id], id) {
 			// 每日任务失败后不必等 24 小时：可安全重放的任务补一次重试。
 			if !a.schedulerRetryDue(id, spec, now, overview.Runs[id]) {
 				continue
@@ -178,12 +178,12 @@ func schedulerJobEnabledByConfig(systemUpdateEnabled bool, job map[string]any) b
 
 func (a *App) schedulerJobDue(jobID string, spec map[string]any, now time.Time) bool {
 	snapshot := a.store().SchedulerRunSnapshot(jobID, 20)
-	return schedulerJobDueFromSnapshot(spec, now, snapshot)
+	return schedulerJobDueFromSnapshot(spec, now, snapshot, jobID)
 }
 
 // schedulerJobDueFromSnapshot 仅基于已取得的 snapshot 做 due 判定，不再触碰
 // store，便于 daemon 单次 batch 拉取后对多个 job 复用。
-func schedulerJobDueFromSnapshot(spec map[string]any, now time.Time, snapshot store.SchedulerRunSnapshot) bool {
+func schedulerJobDueFromSnapshot(spec map[string]any, now time.Time, snapshot store.SchedulerRunSnapshot, jobID ...string) bool {
 	if schedulerSnapshotRecentlyRunning(snapshot, now) {
 		return false
 	}
@@ -204,7 +204,7 @@ func schedulerJobDueFromSnapshot(spec map[string]any, now time.Time, snapshot st
 		due := time.Date(now.Year(), now.Month(), now.Day(), hour, minute, 0, 0, now.Location())
 		return !now.Before(due) && last < due.Unix()
 	case "interval":
-		seconds := clamp(int(numeric(spec["seconds"])), 30, 604800)
+		seconds := schedulerIntervalSeconds(spec, jobID...)
 		return last == 0 || now.Unix()-last >= int64(seconds)
 	default:
 		return false
@@ -427,7 +427,7 @@ func (a *App) schedulerNextAutomaticRunAt(jobID string, spec map[string]any, now
 	if !a.cfg().SchedulerEnabled {
 		return 0
 	}
-	next := schedulerNextRunAtFromSnapshot(spec, now, snapshot)
+	next := schedulerNextRunAtFromSnapshot(spec, now, snapshot, jobID)
 	if next == 0 {
 		return 0
 	}
@@ -440,7 +440,7 @@ func (a *App) schedulerNextAutomaticRunAt(jobID string, spec map[string]any, now
 	return next
 }
 
-func schedulerNextRunAtFromSnapshot(spec map[string]any, now time.Time, snapshot store.SchedulerRunSnapshot) int64 {
+func schedulerNextRunAtFromSnapshot(spec map[string]any, now time.Time, snapshot store.SchedulerRunSnapshot, jobID ...string) int64 {
 	if schedulerTriggerDisabled(spec) || schedulerSnapshotRecentlyRunning(snapshot, now) {
 		return 0
 	}
@@ -465,7 +465,7 @@ func schedulerNextRunAtFromSnapshot(spec map[string]any, now time.Time, snapshot
 		}
 		return due.Unix()
 	case "interval":
-		seconds := clamp(int(numeric(spec["seconds"])), 30, 604800)
+		seconds := schedulerIntervalSeconds(spec, jobID...)
 		if last == 0 || last+int64(seconds) < now.Unix() {
 			return now.Unix()
 		}
@@ -495,7 +495,7 @@ func (a *App) schedulerDefaultTriggerSpec(jobID string) map[string]any {
 		if !tracked {
 			return map[string]any{"type": "disabled"}
 		}
-		return map[string]any{"type": "interval", "seconds": max(30, a.promotionSettings().BotInterval)}
+		return map[string]any{"type": "interval", "seconds": max(5, a.promotionSettings().BotInterval)}
 	case "retention_watch":
 		return map[string]any{"type": "interval", "seconds": 30}
 	case "check_expired":

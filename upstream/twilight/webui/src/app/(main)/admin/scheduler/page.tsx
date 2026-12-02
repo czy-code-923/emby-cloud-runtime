@@ -166,9 +166,9 @@ function intervalUnits(t: TFunc) {
 type IntervalUnit = "seconds" | "minutes" | "hours";
 const INTERVAL_MULTIPLIER: Record<IntervalUnit, number> = { seconds:1, minutes: 60, hours: 3600 };
 
-function secondsToUnit(seconds: number): { value: number; unit: IntervalUnit } {
+function secondsToUnit(seconds: number, minimum = 30): { value: number; unit: IntervalUnit } {
   if (seconds > 0 && seconds % 3600 === 0) return { value: seconds / 3600, unit: "hours" };
-  if(seconds%60===0)return {value:seconds/60,unit:"minutes"};return {value:Math.max(30,seconds),unit:"seconds"};
+  if(seconds%60===0)return {value:seconds/60,unit:"minutes"};return {value:Math.max(minimum,seconds),unit:"seconds"};
 }
 
 interface ScheduleEditorProps {
@@ -278,7 +278,7 @@ function ScheduleEditor({ job, timezone, open, onOpenChange, onSaved }: Schedule
       setIntervalValue(value);
       setIntervalUnit(unit);
     } else {
-      const { value, unit } = secondsToUnit(spec.seconds);
+      const { value, unit } = secondsToUnit(spec.seconds, job.id === "promotion_rotation" ? 5 : 30);
       setIntervalValue(value);
       setIntervalUnit(unit);
       setHour(0);
@@ -304,8 +304,8 @@ function ScheduleEditor({ job, timezone, open, onOpenChange, onSaved }: Schedule
       } else {
         const multiplier = INTERVAL_MULTIPLIER[intervalUnit];
         const seconds = Math.trunc(intervalValue * multiplier);
-        if (seconds < 30) {
-          toast({ title: t("adminScheduler.intervalTooShortTitle"), description: t("schedulerCheck.minimumInterval"), variant: "destructive" });
+        if (seconds < (job?.id === "promotion_rotation" ? 5 : 30)) {
+          toast({ title: t("adminScheduler.intervalTooShortTitle"), description: t(job?.id === "promotion_rotation" ? "v20.botMinimum" : "schedulerCheck.minimumInterval"), variant: "destructive" });
           return;
         }
         if (seconds > 7 * 86400) {
