@@ -72,6 +72,19 @@ func (a *App) telegramMemberPanel(ctx context.Context, chatID int64, user store.
 }
 
 func (a *App) telegramHandleMemberCallback(ctx context.Context, callback *telegramCallbackQuery) bool {
+	if strings.HasPrefix(callback.Data, "jwp:") {
+		if callback.Message == nil || callback.From.IsBot || callback.From.ID <= 0 || callback.Message.Chat.ID != callback.From.ID {
+			return true
+		}
+		u, exists := a.store().FindUserByTelegramID(callback.From.ID)
+		index, err := strconv.Atoi(strings.TrimPrefix(callback.Data, "jwp:"))
+		if !exists || !u.Active || err != nil || index < 0 || index > 7 || u.TelegramPromotionID != callback.Message.MessageID || !a.allowRate(ctx, rateKey("promotion-flip:", u.UID), 20, time.Minute) {
+			return true
+		}
+		_ = a.telegramAnswerCallbackQuery(ctx, callback.ID, "", false)
+		_ = a.syncMemberPromotionAt(ctx, u, false, index)
+		return true
+	}
 	if strings.HasPrefix(callback.Data, "jwc:") {
 		action, indexText, hasIndex := strings.Cut(strings.TrimPrefix(callback.Data, "jwc:"), ":")
 		if action == "value" && hasIndex {

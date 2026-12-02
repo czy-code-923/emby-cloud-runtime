@@ -12,6 +12,8 @@ var ErrRetentionModeLocked = fmt.Errorf("本窗口已选择保号方式，不能
 // All wallet debits, grant facts, window decisions and delivery intentions
 // share the state CAS transaction. Delivery retries never repeat a debit.
 type RetentionState struct {
+	ReportSamples  map[string]RetentionSample    `json:"report_samples,omitempty"`
+	LastReport     int64                         `json:"last_report,omitempty"`
 	Policy         retention.Policy              `json:"policy"`
 	Members        map[int64]RetentionMember     `json:"members"`
 	Quotes         map[string]RetentionQuote     `json:"quotes"`
@@ -76,24 +78,28 @@ type RetentionObservation struct {
 	Playing  bool
 }
 type RetentionView struct {
-	Policy       retention.Policy  `json:"policy"`
-	Member       RetentionMember   `json:"account"`
-	WindowID     string            `json:"window_id"`
-	Start        int64             `json:"window_start"`
-	End          int64             `json:"window_end"`
-	Seconds      int64             `json:"watch_seconds"`
-	SigninDays   int               `json:"signin_days"`
-	Balance      int               `json:"balance"`
-	Frozen       int               `json:"frozen"`
-	Selectable   bool              `json:"selectable"`
-	SelectableAt int64             `json:"selectable_at"`
-	ChoiceLocked bool              `json:"choice_locked"`
-	AccessUntil  int64             `json:"access_until"`
-	LastPoll     int64             `json:"last_poll"`
-	Quality      string            `json:"quality"`
-	Username     string            `json:"username"`
-	EmbyName     string            `json:"emby_username"`
-	Ledger       []RetentionLedger `json:"ledger"`
+	Status            string            `json:"status"`
+	RequiresRetention bool              `json:"requires_retention"`
+	AdminAdjustable   bool              `json:"admin_adjustable"`
+	RecentViewing     MemberViewing     `json:"recent_viewing"`
+	Policy            retention.Policy  `json:"policy"`
+	Member            RetentionMember   `json:"account"`
+	WindowID          string            `json:"window_id"`
+	Start             int64             `json:"window_start"`
+	End               int64             `json:"window_end"`
+	Seconds           int64             `json:"watch_seconds"`
+	SigninDays        int               `json:"signin_days"`
+	Balance           int               `json:"balance"`
+	Frozen            int               `json:"frozen"`
+	Selectable        bool              `json:"selectable"`
+	SelectableAt      int64             `json:"selectable_at"`
+	ChoiceLocked      bool              `json:"choice_locked"`
+	AccessUntil       int64             `json:"access_until"`
+	LastPoll          int64             `json:"last_poll"`
+	Quality           string            `json:"quality"`
+	Username          string            `json:"username"`
+	EmbyName          string            `json:"emby_username"`
+	Ledger            []RetentionLedger `json:"ledger"`
 }
 
 func (r *RetentionState) ensure() {
@@ -189,6 +195,12 @@ func (s *Store) retentionMemberLocked(u User) RetentionMember {
 		}
 	}
 	r.Member.Permanent = u.Role != RoleNormal || u.MainMembershipMissing || u.ExpiredAt < 0
+	if r.Member.LastChangedAt > 0 && r.Member.LastChangedAt < retention.SelectionOpensAt(r.Member, r.Policy) && r.Member.ExemptEnd >= r.Member.PlaybackEnd && (r.Member.Participation || r.Member.Mode != "") {
+		r.Member = retention.Withdraw(r.Member)
+		r.Member.Mode = ""
+		r.Member.SelectedWindow = ""
+		r.QualifiedAt = 0
+	}
 	if r.Member.Permanent && (r.Member.Participation || r.Member.Mode != "") {
 		r.Member = retention.Withdraw(r.Member)
 		r.Member.Mode = ""
@@ -292,7 +304,27 @@ func (s *Store) retentionViewLocked(uid, now int64) (RetentionView, error) {
 	} else if now-s.state.Retention.LastPoll > 90 {
 		quality = "stale"
 	}
-	return RetentionView{Policy: p, Member: r, WindowID: progress.WindowID, Start: r.Member.PlaybackEnd - 30*retention.Day, End: r.Member.PlaybackEnd, Seconds: progress.Seconds, SigninDays: days, Balance: s.availablePointsLocked(uid), Frozen: s.state.Finance.Holds[uid], Selectable: u.EmbyID != "" && u.Active && retention.Selectable(r.Member, p, now), SelectableAt: retention.SelectionOpensAt(r.Member, p), ChoiceLocked: r.Member.SelectedWindow == progress.WindowID, AccessUntil: retention.AccessUntil(r.Member, p, r.Member.Participation), LastPoll: s.state.Retention.LastPoll, Quality: quality, Username: u.Username, EmbyName: u.EmbyUsername, Ledger: ledger}, nil
+	lastPoll := max(s.state.Retention.LastPoll, s.state.Retention.LastReport)
+	if p.Enabled && s.state.Retention.LastReport > 0 && now-s.state.Retention.LastReport <= 90 {
+		quality = "gateway_and_server_samples"
+	}
+	eligible := u.EmbyID != "" && u.Active && !r.Member.Permanent && now >= retention.SelectionOpensAt(r.Member, p)
+	status := "eligible"
+	if u.EmbyID == "" {
+		status = "unregistered"
+	} else if r.Member.Permanent {
+		status = "permanent_exempt"
+	} else if now < retention.SelectionOpensAt(r.Member, p) {
+		status = "paid_exempt"
+	} else if !p.Enabled {
+		status = "disabled"
+	} else if r.Member.HoldUntil > now {
+		status = "incident_protected"
+	} else if r.Member.Participation {
+		status = "participating"
+	}
+	view := RetentionView{Status: status, RequiresRetention: eligible && p.Enabled, AdminAdjustable: eligible && p.Enabled && r.Member.HoldUntil <= now, RecentViewing: memberViewing(s.state.Retention, uid, now), Policy: p, Member: r, WindowID: progress.WindowID, Start: r.Member.PlaybackEnd - 30*retention.Day, End: r.Member.PlaybackEnd, Seconds: progress.Seconds, SigninDays: days, Balance: s.availablePointsLocked(uid), Frozen: s.state.Finance.Holds[uid], Selectable: u.EmbyID != "" && u.Active && retention.Selectable(r.Member, p, now), SelectableAt: retention.SelectionOpensAt(r.Member, p), ChoiceLocked: r.Member.SelectedWindow == progress.WindowID, AccessUntil: retention.AccessUntil(r.Member, p, r.Member.Participation), LastPoll: lastPoll, Quality: quality, Username: u.Username, EmbyName: u.EmbyUsername, Ledger: ledger}
+	return view, nil
 }
 func (s *Store) RetentionPreview(uid int64, target, token string, now int64) (RetentionQuote, error) {
 	s.mu.Lock()
@@ -537,6 +569,9 @@ func (s *Store) AdminRetentionMode(uid int64, mode string, now int64) error {
 			return ErrEmbyRequired
 		}
 		r := s.retentionMemberLocked(u)
+		if mode != "off" && (!s.state.Retention.Policy.Enabled || r.Member.Permanent || now < retention.SelectionOpensAt(r.Member, r.Policy) || r.Member.HoldUntil > now) {
+			return retention.ErrUnavailable
+		}
 		r.Member.Mode = mode
 		r.Member.SelectedWindow = retention.WindowID(r.Member)
 		r.Member.Participation = mode != "off"

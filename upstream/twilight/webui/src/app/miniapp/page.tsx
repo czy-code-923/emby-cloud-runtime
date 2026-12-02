@@ -18,6 +18,7 @@ import {MemberSecurity} from "./member-security";
 import {MemberRequests} from "./requests";
 import {MemberDevices} from "./member-devices";
 import {ViewingSummary} from "./viewing-summary";
+import {Promotions} from "./promotions";
 import {RegistrationCapacity} from "./registration-capacity";
 
 declare global { interface Window { Telegram?: {WebApp?: {initData:string;ready():void;expand():void;openLink?(url:string):void}} } }
@@ -77,7 +78,7 @@ export default function MiniAppPage() {
   <div className={styles.content}>
    <header className={styles.header}><Image src={sanitizeImageUrl(data?.avatar||data?.icon)||"/brand/jianwei-mark.svg"} alt="" width={44} height={44} unoptimized onError={e=>{if(!e.currentTarget.src.endsWith("/brand/jianwei-mark.svg"))e.currentTarget.src="/brand/jianwei-mark.svg"}}/><div className={styles.headerIdentity}><small className={styles.brandLabel}>{data?.name||t("mini.brand")}</small><h1>{data?.emby_username||t("mini.pending")}</h1><div className={styles.identityBadges}>{(data?.role_labels||[data?.role_label||t("mini.member")]).map((title,i)=><span className={styles.identityBadge} key={i}>{title}</span>)}</div></div><button className={styles.iconButton} aria-label={t("mini.refresh")} disabled={isLoading||busy} onClick={()=>{setRevision(v=>v+1);void execute()}}><RefreshCw size={19}/></button></header>
    {error?<Glass><p role="alert">{error}</p><button onClick={()=>void execute()}>{t("common.retry")}</button></Glass>:isLoading&&!data||!data?<Glass><p>{t("common.loading")}</p></Glass>:<>
-    {data.banner&&<aside className={styles.ad}>{data.banner_image&&<Image src={sanitizeImageUrl(data.banner_image)||"/brand/jianwei-panel.png"} alt="" width={600} height={200} unoptimized className="mb-3 w-full rounded-2xl"/>}<small>{t("mini.ad")}</small><p>{data.banner}</p>{data.banner_url&&<button onClick={()=>external(data.banner_url)}>{t("mini.learnMore")} <ArrowUpRight size={14}/></button>}</aside>}
+    <Promotions items={data.promotions||[]} interval={data.promotion_interval} onOpen={external}/>
     {retrySeconds>0&&<p role="status" className={styles.notice}>{t("v6.retrySeconds",{seconds:retrySeconds})}</p>}
     {notice&&<div role="status" aria-live="polite" className={styles.notice}>{notice}</div>}
     {shopOpen&&<div role="dialog" aria-modal="true" aria-label={t("mini.shop")} className={styles.modal}><div><button className={styles.subtle} onClick={()=>setShopOpen(false)}>{t("common.close")}</button><ShopLoginCode autoIssue shopURL={data.shop_url} open={external}/></div></div>}

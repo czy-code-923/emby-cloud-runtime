@@ -68,6 +68,9 @@ func (a *App) runSchedulerJob(r *http.Request, jobID string) (map[string]any, []
 		return a.runTelegramChatHealth(r.Context())
 	case "publish_play_rank":
 		return a.runRankPublish(r.Context())
+	case "promotion_rotation":
+		a.rotateExistingPromotions(r.Context())
+		return map[string]any{"success": true}, nil, nil
 	case "retention_watch":
 		return a.runRetention(r.Context())
 	case "check_expired":

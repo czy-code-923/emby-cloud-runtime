@@ -4373,7 +4373,7 @@
     "configure": "Change limit",
     "recordsTitle": "Records and cleanup",
     "promotionTitle": "Custom promotions and Telegram sponsored ads",
-    "promotionHelp": "Telegram controls the native sponsored bar. Bot API cannot customize it or add swipe navigation. Custom pinned messages and Mini App cards are separate from the branded hero. Disabling removes tracked messages without broadcasting to untouched chats. Telegram deletion age limits may require manual removal.",
+    "promotionHelp": "The native sponsored bar is controlled by Telegram. These settings manage an independent pinned promotion card and Mini App carousel; the branded panel image is unchanged. Existing cards are updated without broadcasting to untouched chats. Telegram deletion limits may require manually removing old messages.",
     "telegramDocs": "Telegram advertising documentation",
     "promotionExample": "Send example to my private bot chat",
     "recordsHelp": "补齐历史记录清理入口。可删除任务历史、未应用或已结束配置草稿和持久化运行日志；订单仅归档已关闭历史。每次操作核验管理员密码并审计，运行中任务与仍可回滚的配置记录受保护。各业务记录的删除仍在对应页面。每类显示最近100条。",
@@ -4405,4 +4405,24 @@
         "identity": "身份权益"
     }
 }
+,
+  "v20": {
+    "promotionTitle": "Promotions and rotation",
+    "promotionHelp": "Up to 8 cards with separate images, text and links. Mini App supports rotation and swiping; the bot edits one pinned message with previous/next buttons.",
+    "enabled": "Enable promotion",
+    "showLink": "Show link button",
+    "miniInterval": "Mini App interval (5–60 seconds)",
+    "botInterval": "Bot interval (60–3600 seconds)",
+    "card": "Promotion",
+    "text": "Promotion text",
+    "image": "Direct image URL or upload",
+    "url": "Destination URL",
+    "imageHelp": "Recommended 1200×400 or1800×600 (3:1), PNG/JPEG up to 2MB. Images fit without cropping. Use a direct image URL instead of a hosting page.",
+    "invalidImage": "Image preview failed. Upload PNG/JPEG or use a direct image URL.",
+    "preview": "Promotion preview",
+    "add": "Add promotion",
+    "windowWatch": "Current retention window",
+    "recentWatch": "Verified viewing in last30days",
+    "lastWatch": "Last watched"
+  }
 }

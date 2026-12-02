@@ -14,29 +14,42 @@ import (
 	"github.com/prejudice-studio/twilight/internal/store"
 )
 
+func (a *App) handlePromotionImageUpload(w http.ResponseWriter, r *http.Request, _ Params) {
+	a.handlePublicImageUpload(w, r, true)
+}
 func (a *App) handleCommerceImageUpload(w http.ResponseWriter, r *http.Request, _ Params) {
+	a.handlePublicImageUpload(w, r, false)
+}
+func (a *App) handlePublicImageUpload(w http.ResponseWriter, r *http.Request, promotion bool) {
 	if requireAdmin(w, r) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 3<<20)
 	if r.ParseMultipartForm(3<<20) != nil {
-		fail(w, 400, "请选择不超过2MB的PNG或JPEG收款码")
+		fail(w, 400, "请选择不超过2MB的PNG或JPEG图片")
 		return
 	}
 	if r.MultipartForm != nil {
 		defer r.MultipartForm.RemoveAll()
 	}
-	if !a.adminShopIntent(w, r, map[string]any{"password": r.FormValue("password")}) {
+	if promotion {
+		if !requireWebUIIntent(w, r, "promotion-admin") {
+			return
+		}
+	} else if !a.adminShopIntent(w, r, map[string]any{"password": r.FormValue("password")}) {
 		return
 	}
 	origin := shopSiteOrigin(a.cfg().CommerceStoreURL)
+	if promotion {
+		origin = shopSiteOrigin(a.jianweiMiniURL())
+	}
 	if origin == "" {
 		fail(w, 409, "请先配置商店HTTPS域名")
 		return
 	}
 	file, _, e := r.FormFile("file")
 	if e != nil {
-		fail(w, 400, "缺少收款码图片")
+		fail(w, 400, "缺少图片")
 		return
 	}
 	defer file.Close()
@@ -69,8 +82,12 @@ func (a *App) handleCommerceImageUpload(w http.ResponseWriter, r *http.Request, 
 		fail(w, 503, "图片保存失败")
 		return
 	}
-	a.audit(r, "commerce_qr_uploaded", "finance", 0, nil)
-	ok(w, "图片已保存，仍需保存渠道配置", map[string]any{"url": origin + "/api/v2/commerce/assets/" + name})
+	action, category := "commerce_qr_uploaded", "finance"
+	if promotion {
+		action, category = "promotion_image_uploaded", "telegram"
+	}
+	a.audit(r, action, category, 0, nil)
+	ok(w, "图片已上传，请保存对应配置", map[string]any{"url": origin + "/api/v2/commerce/assets/" + name})
 }
 func (a *App) handleCommerceImage(w http.ResponseWriter, r *http.Request, p Params) {
 	name := p["filename"]

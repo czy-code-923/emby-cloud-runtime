@@ -80,6 +80,8 @@ func ValidateRetentionBackup(state *State) error {
 	}
 	r.Quotes = map[string]RetentionQuote{}
 	r.Samples = map[string]RetentionSample{}
+	r.ReportSamples = map[string]RetentionSample{}
+	r.LastReport = 0
 	r.LastPoll = 0
 	r.Quality = "restored_waiting_for_samples"
 	return nil

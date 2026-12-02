@@ -3,10 +3,11 @@ package api
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"html"
 	"net/http"
-	"strings"
+	"sort"
 	"sync"
 	"time"
 
@@ -18,6 +19,9 @@ var memberPromotionMu sync.Mutex
 // A bot-owned pinned message is separate from Telegram's sponsored action bar
 // and from the branded main-panel photo. Never broadcast on config saves.
 func (a *App) syncMemberPromotion(ctx context.Context, user store.User, example bool) error {
+	return a.syncMemberPromotionAt(ctx, user, example, -1)
+}
+func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, example bool, index int) error {
 	if user.TelegramID <= 0 || !user.Active || !a.telegramAvailable() {
 		return nil
 	}
@@ -27,9 +31,18 @@ func (a *App) syncMemberPromotion(ctx context.Context, user store.User, example 
 	if !exists {
 		return store.ErrNotFound
 	}
-	cfg := a.cfg()
-	text, target, image := strings.TrimSpace(cfg.TelegramBannerText), publicHTTPSURL(cfg.TelegramBannerURL), publicHTTPSURL(cfg.TelegramBannerImageURL)
-	enabled := cfg.TelegramBannerEnabled && text != ""
+	settings := a.promotionSettings()
+	cards := activePromotions(settings)
+	text, target, image := "", "", ""
+	enabled := len(cards) > 0
+	if enabled {
+		if index < 0 {
+			index = int(time.Now().Unix()/int64(max(60, settings.BotInterval))) % len(cards)
+		}
+		index = (index%len(cards) + len(cards)) % len(cards)
+		p := cards[index]
+		text, target, image = p.Text, p.URL, p.Image
+	}
 	if example {
 		enabled = true
 		text = "见微 Emby · 服务导航示例\n打开见微 Mini App，查询账户、签到与播放线路。此为管理员自定义推广示例，可在后台关闭。"
@@ -60,7 +73,7 @@ func (a *App) syncMemberPromotion(ctx context.Context, user store.User, example 
 		}
 		return nil
 	}
-	digest := sha256.Sum256([]byte(text + "\x00" + target + "\x00" + image))
+	digest := sha256.Sum256([]byte(text + "\x00" + target + "\x00" + image + fmt.Sprint(index, len(cards))))
 	hash := fmt.Sprintf("%x", digest)
 	if old > 0 && u.TelegramPromotionHash == hash {
 		return nil
@@ -72,6 +85,32 @@ func (a *App) syncMemberPromotion(ctx context.Context, user store.User, example 
 	rows := [][]map[string]any{}
 	if target != "" {
 		rows = append(rows, []map[string]any{{"text": "打开推荐内容 ↗", "url": target}})
+	}
+	if len(cards) > 1 && !example {
+		rows = append(rows, []map[string]any{{"text": "‹ 上一条", "callback_data": fmt.Sprintf("jwp:%d", (index+len(cards)-1)%len(cards))}, {"text": fmt.Sprintf("%d / %d", index+1, len(cards)), "callback_data": fmt.Sprintf("jwp:%d", index)}, {"text": "下一条 ›", "callback_data": fmt.Sprintf("jwp:%d", (index+1)%len(cards))}})
+	}
+	// Edit the same pinned card so rotation does not fill the user's history.
+	if old > 0 && !example {
+		edit := map[string]any{"chat_id": u.TelegramID, "message_id": old, "reply_markup": map[string]any{"inline_keyboard": rows}}
+		method := "editMessageText"
+		if image != "" {
+			method = "editMessageMedia"
+			edit["media"] = map[string]any{"type": "photo", "media": image, "caption": caption, "parse_mode": "HTML"}
+		} else {
+			edit["text"] = caption
+			edit["parse_mode"] = "HTML"
+			edit["disable_web_page_preview"] = true
+		}
+		if _, e := telegramPostResult[json.RawMessage](a, ctx, method, edit, 8*time.Second); e == nil {
+			_, e = a.store().UpdateUser(u.UID, func(v *store.User) error {
+				if v.TelegramID != u.TelegramID {
+					return store.ErrConflict
+				}
+				v.TelegramPromotionHash = hash
+				return nil
+			})
+			return e
+		}
 	}
 	body := map[string]any{"chat_id": u.TelegramID, "text": caption, "parse_mode": "HTML", "disable_web_page_preview": true, "disable_notification": true, "reply_markup": map[string]any{"inline_keyboard": rows}}
 	method := "sendMessage"
@@ -134,12 +173,32 @@ func (a *App) refreshExistingPromotions() {
 	if a.store().Refresh() != nil {
 		return
 	}
+	a.rotateExistingPromotions(ctx)
+}
+func (a *App) rotateExistingPromotions(ctx context.Context) {
+	users := []store.User{}
 	for _, u := range a.store().ListUsers() {
+		if u.TelegramPromotionID > 0 {
+			users = append(users, u)
+		}
+	}
+	sort.Slice(users, func(i, j int) bool { return users[i].UID < users[j].UID })
+	if len(users) > 100 {
+		batch := int(time.Now().Unix()/int64(max(60, a.promotionSettings().BotInterval))) % ((len(users) + 99) / 100)
+		start := batch * 100
+		users = users[start:min(start+100, len(users))]
+	}
+	for _, u := range users {
 		if ctx.Err() != nil {
 			return
 		}
 		if u.TelegramPromotionID > 0 {
 			_ = a.syncMemberPromotion(ctx, u, false)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(100 * time.Millisecond):
+			}
 		}
 	}
 }

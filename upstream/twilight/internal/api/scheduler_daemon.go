@@ -484,6 +484,11 @@ func (a *App) schedulerDefaultTriggerSpec(jobID string) map[string]any {
 		return dailySpec(a.cfg().PlayRankPublishTime, 20, 0)
 	case "telegram_chat_health":
 		return map[string]any{"type": "interval", "seconds": 3600}
+	case "promotion_rotation":
+		if len(activePromotions(a.promotionSettings())) < 2 {
+			return map[string]any{"type": "disabled"}
+		}
+		return map[string]any{"type": "interval", "seconds": max(60, a.promotionSettings().BotInterval)}
 	case "retention_watch":
 		return map[string]any{"type": "interval", "seconds": 30}
 	case "check_expired":

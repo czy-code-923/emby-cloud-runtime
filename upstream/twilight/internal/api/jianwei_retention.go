@@ -143,7 +143,7 @@ func (a *App) handleAdminRetention(w http.ResponseWriter, r *http.Request, _ Par
 	total := 0
 	for _, u := range users {
 		u = effectiveMember(u)
-		if u.EmbyID == "" || u.Role != store.RoleNormal || u.ExpiredAt < 0 || u.MainMembershipMissing {
+		if u.EmbyID == "" {
 			continue
 		}
 		if !adminUserMatchesSearch(u, search) {
@@ -226,8 +226,8 @@ func retentionNativeText(v store.RetentionView) string {
 	if m.Permanent {
 		return "见微 · 签到与保号\n\n无需保号\n\n管理员、白名单或长期有效账户\n无需选择活动保号方式。\n每日签到仍可正常领取积分。"
 	}
-	if m.ExemptEnd > time.Now().Unix() && !v.Selectable {
-		return "见微 · 签到与保号\n\n无需保号\n当前购买权益有效，免活动保号。\n\n临近到期时可选择活动方式或购买续期。\n每日签到仍可正常使用。"
+	if v.Status == "paid_exempt" {
+		return "见微 · 签到与保号\n\n无需保号\n当前购买权益有效，免活动保号。\n\n可选择保号时间：" + time.Unix(v.SelectableAt, 0).In(time.FixedZone("Asia/Shanghai", 8*3600)).Format("2006-01-02 15:04") + "\n进入窗口后可选 A 或 B，一窗一次。\n每日签到仍可正常使用。"
 	}
 	mode := m.Mode
 	if mode == "" {
@@ -281,7 +281,7 @@ func retentionNativeText(v store.RetentionView) string {
 	} else {
 		text += "\n· 方式切换  |  可选择；选择后锁定，仅管理员可修改"
 	}
-	quality := map[string]string{"disabled": "功能未开启", "waiting": "等待首次服务器采样", "stale": "采样已过期，缺报不会记为有效观影", "server_session_samples": "服务器采样正常"}[v.Quality]
+	quality := map[string]string{"disabled": "功能未开启", "waiting": "等待首次服务器采样", "stale": "采样已过期，缺报不会记为有效观影", "server_session_samples": "服务器采样正常", "gateway_and_server_samples": "鉴权播放回传正常"}[v.Quality]
 	if quality == "" {
 		quality = "等待首次服务器采样"
 	}

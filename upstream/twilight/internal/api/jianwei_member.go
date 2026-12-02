@@ -77,11 +77,15 @@ func (a *App) memberAccount(user store.User) map[string]any {
 	if cfg.TelegramShopEnabled {
 		shop = publicHTTPSURL(cfg.CommerceStoreURL)
 	}
-	banner := ""
-	bannerURL := ""
-	if cfg.TelegramBannerEnabled {
-		banner = truncateString(strings.TrimSpace(cfg.TelegramBannerText), 500)
-		bannerURL = publicHTTPSURL(cfg.TelegramBannerURL)
+	promotions := a.promotionSettings()
+	cards := activePromotions(promotions)
+	banner, bannerURL, bannerImage := "", "", ""
+	if len(cards) > 0 {
+		banner = cards[0].Text
+		bannerImage = cards[0].Image
+		if promotions.ShowLink && cards[0].ShowLink {
+			bannerURL = cards[0].URL
+		}
 	}
 	result := map[string]any{
 		"icon": a.publicServerIconURL(), "name": cfg.AppName,
@@ -92,7 +96,7 @@ func (a *App) memberAccount(user store.User) map[string]any {
 		"signin_enabled": cfg.SigninEnabled, "last_signin": si.LastSignin,
 		"can_register":   user.EmbyID == "" && (user.PendingEmby || cfg.EmbyDirectRegisterEnabled),
 		"invite_enabled": cfg.InviteEnabled, "requests_enabled": cfg.MediaRequestEnabled, "request_daily_limit": cfg.MediaRequestDailyLimit,
-		"banner_image": publicHTTPSURL(cfg.TelegramBannerImageURL), "shop_url": shop, "banner": banner, "banner_url": bannerURL,
+		"promotions": cards, "promotion_interval": promotions.Interval, "banner_image": bannerImage, "shop_url": shop, "banner": banner, "banner_url": bannerURL,
 		"signin": a.signinPagePayload(user, 30), "role": user.Role, "security_code_set": user.SecurityCodeHash != "", "password_email_required": a.memberPasswordEmailRequired(user),
 		"viewing":             a.memberViewing(user.UID),
 		"media_manager_admin": user.Role == store.RoleAdmin,

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/prejudice-studio/twilight/internal/store"
+	"go.uber.org/zap"
 	"io"
 	"net/http"
 	"net/http/httputil"
@@ -194,11 +195,17 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 	}
 	proxy.FlushInterval = -1
 	playbackEvent := a.companionPlaybackEvent(r, uri, proxyUser.EmbyID)
+	report := a.authenticatedPlaybackReport(r, uri, p.UID)
 	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) { fail(w, 502, "媒体服务暂不可用") }
 	if p.UID > 0 {
 		proxy.ModifyResponse = func(resp *http.Response) error {
 			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 				sendCompanionPlayback(playbackEvent)
+				if report != nil {
+					if err := a.store().ObservePlaybackReport(*report, time.Now().Unix()); err != nil {
+						zap.L().Warn("playback observation persistence failed", zap.Int64("uid", p.UID))
+					}
+				}
 			}
 			resp.Header.Set("Cache-Control", "private, no-store")
 			resp.Header.Del("ETag")
