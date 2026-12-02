@@ -65,6 +65,9 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 		if u.TelegramPromotionID > 0 {
 			remove(old)
 			_, err := a.store().UpdateUser(u.UID, func(v *store.User) error {
+				if v.TelegramPromotionID != u.TelegramPromotionID || v.TelegramPromotionChat != u.TelegramPromotionChat {
+					return store.ErrConflict
+				}
 				v.TelegramPromotionChat = 0
 				v.TelegramPromotionID = 0
 				v.TelegramPromotionHash = ""
@@ -104,7 +107,7 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 		}
 		if _, e := telegramPostResult[json.RawMessage](a, ctx, method, edit, 8*time.Second); e == nil {
 			_, e = a.store().UpdateUser(u.UID, func(v *store.User) error {
-				if v.TelegramID != u.TelegramID {
+				if v.TelegramID != u.TelegramID || v.TelegramPromotionID != u.TelegramPromotionID || v.TelegramPromotionChat != u.TelegramPromotionChat {
 					return store.ErrConflict
 				}
 				v.TelegramPromotionHash = hash
@@ -131,7 +134,7 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 		return fmt.Errorf("promotion receipt missing")
 	}
 	if _, err = a.store().UpdateUser(u.UID, func(v *store.User) error {
-		if v.TelegramID != u.TelegramID {
+		if v.TelegramID != u.TelegramID || v.TelegramPromotionID != u.TelegramPromotionID || v.TelegramPromotionChat != u.TelegramPromotionChat {
 			return store.ErrConflict
 		}
 		v.TelegramPromotionChat = u.TelegramID
