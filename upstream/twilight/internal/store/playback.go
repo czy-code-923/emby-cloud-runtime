@@ -296,6 +296,9 @@ func (s *Store) PlaybackRecords(uid int64, since int64, limit int) []PlaybackRec
 	}
 	out := make([]PlaybackRecord, 0, minInt(limit, len(s.state.PlaybackRecords)))
 	for _, record := range s.state.PlaybackRecords {
+		if !s.rankRecordVisibleLocked(record) {
+			continue
+		}
 		if uid != 0 && record.UID != uid {
 			continue
 		}
@@ -338,7 +341,7 @@ func (s *Store) PlaybackRecordCounts(uids []int64) map[int64]int {
 	if s.db != nil {
 		query := `SELECT uid, COUNT(*) FROM twilight_playback_records WHERE uid IN (` + strings.Join(placeholders, ",") + `) GROUP BY uid`
 		ctx, cancel := context.WithTimeout(context.Background(), pgPlaybackReadTimeout)
-		rows, err := s.db.QueryContext(ctx, query, args...)
+		rows, err := s.db.QueryContext(ctx, withGatewayPlayback(query), args...)
 		if err == nil {
 			scanOK := true
 			for rows.Next() {
@@ -364,6 +367,9 @@ func (s *Store) PlaybackRecordCounts(uids []int64) map[int64]int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for _, record := range s.state.PlaybackRecords {
+		if !s.rankRecordVisibleLocked(record) {
+			continue
+		}
 		if _, ok := wanted[record.UID]; ok {
 			counts[record.UID]++
 		}
@@ -382,6 +388,9 @@ func (s *Store) PlaybackRecordSummary(since int64) (totalPlays int, totalDuratio
 	defer s.mu.RUnlock()
 	users := map[int64]bool{}
 	for _, record := range s.state.PlaybackRecords {
+		if !s.rankRecordVisibleLocked(record) {
+			continue
+		}
 		if since > 0 && record.PlayedAt < since {
 			continue
 		}
@@ -408,6 +417,9 @@ func (s *Store) PlaybackRecordCoverage() (total int64, earliest int64, latest in
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for _, record := range s.state.PlaybackRecords {
+		if !s.rankRecordVisibleLocked(record) {
+			continue
+		}
 		total++
 		if record.PlayedAt <= 0 {
 			continue
@@ -427,7 +439,7 @@ func queryPlaybackCoverageDB(db *sql.DB, total *int64, earliest *int64, latest *
 FROM twilight_playback_records`
 	ctx, cancel := context.WithTimeout(context.Background(), pgPlaybackReadTimeout)
 	defer cancel()
-	return db.QueryRowContext(ctx, query).Scan(total, earliest, latest)
+	return db.QueryRowContext(ctx, withGatewayPlayback(query)).Scan(total, earliest, latest)
 }
 
 func queryPlaybackRecordsDB(db *sql.DB, uid int64, since int64, limit int) ([]PlaybackRecord, error) {
@@ -453,7 +465,7 @@ FROM twilight_playback_records %s ORDER BY played_at DESC LIMIT $%d`, where, len
 	args = append(args, limit)
 	ctx, cancel := context.WithTimeout(context.Background(), pgPlaybackReadTimeout)
 	defer cancel()
-	rows, err := db.QueryContext(ctx, query, args...)
+	rows, err := db.QueryContext(ctx, withGatewayPlayback(query), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -474,7 +486,7 @@ func queryPlaybackSummaryDB(db *sql.DB, since int64, totalPlays *int, totalDurat
 FROM twilight_playback_records WHERE played_at >= $1`
 	ctx, cancel := context.WithTimeout(context.Background(), pgPlaybackReadTimeout)
 	defer cancel()
-	return db.QueryRowContext(ctx, query, since).Scan(totalPlays, totalDuration, uniqueUsers)
+	return db.QueryRowContext(ctx, withGatewayPlayback(query), since).Scan(totalPlays, totalDuration, uniqueUsers)
 }
 
 func insertPlaybackRecordDB(db *sql.DB, record PlaybackRecord) (bool, error) {
@@ -942,7 +954,7 @@ LIMIT $2`
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pgPlaybackReadTimeout)
 	defer cancel()
-	rows, err := db.QueryContext(ctx, query, opts.Since, opts.Limit)
+	rows, err := db.QueryContext(ctx, withGatewayPlayback(query), opts.Since, opts.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -967,7 +979,7 @@ ORDER BY ` + playbackRankOrderBy(opts.SortBy, "uid") + `
 LIMIT $2`
 	ctx, cancel := context.WithTimeout(context.Background(), pgPlaybackReadTimeout)
 	defer cancel()
-	rows, err := db.QueryContext(ctx, query, opts.Since, opts.Limit)
+	rows, err := db.QueryContext(ctx, withGatewayPlayback(query), opts.Since, opts.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -1003,6 +1015,9 @@ func (s *Store) playbackRankFromMemory(opts PlaybackRankOptions) ([]PlaybackMedi
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for _, record := range s.state.PlaybackRecords {
+		if !s.rankRecordVisibleLocked(record) {
+			continue
+		}
 		if since > 0 && record.PlayedAt < since {
 			continue
 		}

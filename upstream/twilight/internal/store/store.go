@@ -166,6 +166,8 @@ type State struct {
 	PlaybackRecords         []PlaybackRecord                       `json:"playback_records"`
 	PlaybackSessions        []PlaybackSession                      `json:"playback_sessions,omitempty"`
 	MediaPlaybackLive       map[string]MediaPlaybackLive           `json:"media_playback_live,omitempty"`
+	GatewayPlaybackSamples  map[string]GatewayPlaybackSample       `json:"gateway_playback_samples,omitempty"`
+	GatewayRankingSince     int64                                  `json:"gateway_ranking_since,omitempty"`
 	EmbyActivityLogs        []EmbyActivityLog                      `json:"emby_activity_logs,omitempty"`
 	NextEmbyActivityLogID   int64                                  `json:"next_emby_activity_log_id"`
 	RebindRequests          map[int64]RebindRequest                `json:"rebind_requests"`
@@ -598,6 +600,7 @@ type IPBlacklistEntry struct {
 }
 
 type PlaybackRecord struct {
+	GatewayKey  string `json:"gateway_key,omitempty"`
 	UID         int64  `json:"uid"`
 	ItemID      string `json:"item_id"`
 	Title       string `json:"title"`

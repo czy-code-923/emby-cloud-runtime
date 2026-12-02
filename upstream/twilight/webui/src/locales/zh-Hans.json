@@ -390,6 +390,8 @@
     "defaultRoleName": "普通用户"
   },
   "playRank": {
+    "sourceGateway": "可信播放采样 · 无需会员插件",
+    "sourceGatewayHint": "新记录来自已鉴权播放回传与服务端会话采样，按进度实际推进累计。暂停、跳转、重复和长间隙不计；302不计观看。历史记录保留，切换后不重复累计。",
     "boardSeries": "剧集榜",
     "boardMovie": "电影榜",
     "boardUsers": "用户榜",

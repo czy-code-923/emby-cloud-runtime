@@ -164,7 +164,8 @@ func (a *App) runRetention(ctx context.Context) (map[string]any, []string, error
 	a.runShopDeliveries(ctx)
 	a.runShopAdminNotices(ctx)
 	a.runMediaRequestNotices(ctx)
-	if !a.store().RetentionPolicy().Enabled {
+	retentionEnabled := a.store().RetentionPolicy().Enabled
+	if !retentionEnabled && !a.cfg().PlayRankEnabled {
 		return map[string]any{"success": true, "enabled": false}, nil, nil
 	}
 	now := time.Now().Unix()
@@ -185,7 +186,15 @@ func (a *App) runRetention(ctx context.Context) (map[string]any, []string, error
 		state, _ := s["PlayState"].(map[string]any)
 		kind := strings.ToLower(asString(item["Type"]))
 		paused, _ := state["IsPaused"].(bool)
+		device := asString(s["DeviceId"])
+		if a.cfg().PlayRankEnabled && device != "" && !mediaDeviceRevoked(u, device) && memberSessionFresh(s, time.Now()) && (kind == "movie" || kind == "episode") {
+			_ = a.store().ObserveGatewayPlayback(store.PlaybackReport{UID: u.UID, Device: device, Item: asString(item["Id"]), Kind: kind, Title: asString(item["Name"]), SeriesName: asString(item["SeriesName"]), Position: int64(numeric(state["PositionTicks"])) / 10000000, Paused: paused}, now)
+		}
 		observations = append(observations, store.RetentionObservation{UID: u.UID, Session: asString(s["Id"]), Item: asString(item["Id"]), Position: int64(numeric(state["PositionTicks"])) / 10000000, Playing: !paused && (kind == "movie" || kind == "episode")})
+	}
+	a.invalidatePlayRankCache()
+	if !retentionEnabled {
+		return map[string]any{"success": true, "enabled": false, "rank_sampling": true}, nil, nil
 	}
 	if err = a.store().ObserveRetention(observations, now); err != nil {
 		return map[string]any{"success": false}, nil, err

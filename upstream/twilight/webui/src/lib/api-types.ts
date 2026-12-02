@@ -825,6 +825,7 @@ export interface PlayRankResponse {
   // 配对出的墙上时钟差，暂停时间也算在内。
   // enabled=false 是开关关掉；enabled=true 但 available=false 说明探测没过，
   // 此时 last_error 是给管理员排查用的原因（插件未装 / 端点拒绝 / Emby 未配置）。
+  gateway_sampling?: boolean;
   playback_reporting?: {
     enabled: boolean;
     available: boolean;

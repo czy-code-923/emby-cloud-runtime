@@ -59,7 +59,7 @@ func TestMediaImageCapabilitiesCoverSeasonsAndMusicWithoutSigningUsers(t *testin
 	r.Header.Set("X-Emby-Token", "fixture-native-token")
 	r.Header.Set("X-Emby-Device-Id", "phone")
 	r.Header.Set("X-JW-Host", "ordinary.example")
-	for _, kind := range []string{"Season", "MusicAlbum", "MusicArtist", "Audio", "BoxSet", "User"} {
+	for _, kind := range []string{"Season", "MusicAlbum", "MusicArtist", "Audio", "BoxSet", "CollectionFolder", "UserView", "Folder", "UserRootFolder", "Playlist", "Video", "Photo", "PhotoAlbum", "Book", "Person", "Studio", "Genre", "MusicGenre", "User"} {
 		item := map[string]any{"Id": "64", "Type": kind, "ImageTags": map[string]any{"Primary": "native-season-tag"}, "SeriesId": "61", "SeriesPrimaryImageTag": "native-series-tag"}
 		a.signMediaImages(r, uri, map[string]any{"Items": []any{item}})
 		tag := item["ImageTags"].(map[string]any)["Primary"].(string)

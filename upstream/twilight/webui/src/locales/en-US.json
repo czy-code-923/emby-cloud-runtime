@@ -780,6 +780,8 @@
     "codeEmbyHint": "Redeeming a code only grants Emby setup eligibility and reserves the username; you set the password in the Emby activation dialog below."
   },
   "playRank": {
+    "sourceGateway": "Verified playback sampling",
+    "sourceGatewayHint": "New records use authenticated playback reports and server session samples. Only position advancement counts. Pauses, seeks, duplicates, gaps and redirects are excluded; historical records remain without double counting.",
     "title": "Play Ranking",
     "description": "Popularity ranking by play count and duration, built from playback records synced via Emby activity logs",
     "day": "Daily",

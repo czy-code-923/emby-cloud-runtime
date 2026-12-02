@@ -11,6 +11,7 @@ import (
 type PlaybackReport struct {
 	UID                         int64
 	Device, Item, Session, Kind string
+	Title, SeriesName           string
 	Position                    int64
 	Paused, Stopped, Started    bool
 }
@@ -29,6 +30,7 @@ func (s *Store) ObservePlaybackReport(v PlaybackReport, now int64) error {
 		if !ok || !u.Active || u.EmbyID == "" || u.EmbyDisabled {
 			return ErrInvalid
 		}
+		s.observeGatewayRankingLocked(v, now)
 		if r.ReportSamples == nil {
 			r.ReportSamples = map[string]RetentionSample{}
 		}

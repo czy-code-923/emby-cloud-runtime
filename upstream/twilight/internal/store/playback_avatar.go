@@ -25,6 +25,6 @@ func (s *Store) PlaybackAvatarVisible(ctx context.Context, avatar string) bool {
 	ctx, cancel := context.WithTimeout(ctx, pgPlaybackReadTimeout)
 	defer cancel()
 	var visible bool
-	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM twilight_playback_records WHERE uid = ANY($1))`, uids).Scan(&visible)
+	err := s.db.QueryRowContext(ctx, withGatewayPlayback(`SELECT EXISTS (SELECT 1 FROM twilight_playback_records WHERE uid = ANY($1))`), uids).Scan(&visible)
 	return err == nil && visible
 }

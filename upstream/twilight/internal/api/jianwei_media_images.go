@@ -179,7 +179,7 @@ func (a *App) signMediaImages(r *http.Request, uri *url.URL, data any) {
 			kind := asString(x["Type"])
 			imageMedia := false
 			switch kind {
-			case "Movie", "Episode", "Series", "Season", "MusicAlbum", "MusicArtist", "Audio", "BoxSet":
+			case "Movie", "Episode", "Series", "Season", "MusicAlbum", "MusicArtist", "Audio", "BoxSet", "CollectionFolder", "UserView", "Folder", "UserRootFolder", "Playlist", "Video", "Photo", "PhotoAlbum", "Book", "Person", "Studio", "Genre", "MusicGenre":
 				imageMedia = true
 			}
 			if mediaID(id) && imageMedia {

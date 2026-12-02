@@ -192,7 +192,9 @@ export default function AdminPlayRankPage() {
             {data?.enabled !== false && data?.user_visible === false && (
               <Badge variant="secondary" className="self-center">{t("playRank.userVisibleOff")}</Badge>
             )}
-            {data?.playback_reporting?.available ? (
+            {data?.gateway_sampling ? (
+              <Badge variant="success" className="self-center">{t("playRank.sourceGateway")}</Badge>
+            ) : data?.playback_reporting?.available ? (
               <Badge variant="success" className="self-center">{t("playRank.sourcePlugin")}</Badge>
             ) : (
               <Badge variant="secondary" className="self-center">{t("playRank.sourceActivityLog")}</Badge>
@@ -268,7 +270,7 @@ export default function AdminPlayRankPage() {
           )}
 
           <p className="text-xs text-muted-foreground">
-            {data?.playback_reporting?.available
+            {data?.gateway_sampling ? t("playRank.sourceGatewayHint") : data?.playback_reporting?.available
               ? t("playRank.sourcePluginHint")
               : t("playRank.sourceActivityLogHint")}
           </p>

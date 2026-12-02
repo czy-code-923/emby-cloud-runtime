@@ -16,12 +16,16 @@ import (
 var reportedItemKinds = struct {
 	sync.Mutex
 	items map[[32]byte]struct {
-		kind  string
-		until int64
+		kind   string
+		title  string
+		series string
+		until  int64
 	}
 }{items: map[[32]byte]struct {
-	kind  string
-	until int64
+	kind   string
+	title  string
+	series string
+	until  int64
 }{}}
 
 // Progress reports keep working for every authenticated playback host, including
@@ -64,9 +68,11 @@ func (a *App) authenticatedPlaybackReport(r *http.Request, uri *url.URL, uid int
 	cached := reportedItemKinds.items[key]
 	reportedItemKinds.Unlock()
 	kind := cached.kind
+	title, series := cached.title, cached.series
 	if cached.until < now {
 		metadata := a.embyItemMetadata(r.Context(), []string{b.ItemID})
 		kind = strings.ToLower(metadata[b.ItemID].Type)
+		title, series = metadata[b.ItemID].Name, metadata[b.ItemID].SeriesName
 		if kind != "movie" && kind != "episode" {
 			return nil
 		}
@@ -75,14 +81,16 @@ func (a *App) authenticatedPlaybackReport(r *http.Request, uri *url.URL, uid int
 			clear(reportedItemKinds.items)
 		}
 		reportedItemKinds.items[key] = struct {
-			kind  string
-			until int64
-		}{kind, now + 600}
+			kind   string
+			title  string
+			series string
+			until  int64
+		}{kind, title, series, now + 600}
 		reportedItemKinds.Unlock()
 	}
 	position := int64(0)
 	if b.Ticks != nil {
 		position = *b.Ticks / 10000000
 	}
-	return &store.PlaybackReport{UID: uid, Device: device, Item: b.ItemID, Session: b.Session, Kind: kind, Position: position, Paused: b.Paused, Started: path == "/sessions/playing", Stopped: path == "/sessions/playing/stopped"}
+	return &store.PlaybackReport{UID: uid, Device: device, Item: b.ItemID, Session: b.Session, Kind: kind, Title: title, SeriesName: series, Position: position, Paused: b.Paused, Started: path == "/sessions/playing", Stopped: path == "/sessions/playing/stopped"}
 }

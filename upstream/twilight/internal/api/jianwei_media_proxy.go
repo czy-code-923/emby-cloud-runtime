@@ -246,6 +246,7 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 					if err := a.store().ObservePlaybackReport(*report, time.Now().Unix()); err != nil {
 						zap.L().Warn("playback observation persistence failed", zap.Int64("uid", p.UID))
 					}
+					a.invalidatePlayRankCache()
 				}
 			}
 			resp.Header.Set("Cache-Control", "private, no-store")
