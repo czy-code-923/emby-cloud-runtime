@@ -495,7 +495,7 @@ func (a *App) schedulerDefaultTriggerSpec(jobID string) map[string]any {
 		if !tracked {
 			return map[string]any{"type": "disabled"}
 		}
-		return map[string]any{"type": "interval", "seconds": max(60, a.promotionSettings().BotInterval)}
+		return map[string]any{"type": "interval", "seconds": max(30, a.promotionSettings().BotInterval)}
 	case "retention_watch":
 		return map[string]any{"type": "interval", "seconds": 30}
 	case "check_expired":

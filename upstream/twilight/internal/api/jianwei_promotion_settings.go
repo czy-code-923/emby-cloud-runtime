@@ -104,7 +104,7 @@ func (a *App) handlePromotions(w http.ResponseWriter, r *http.Request, _ Params)
 		if err == store.ErrConflict {
 			fail(w, 409, "推广配置已更新，请刷新后重试")
 		} else {
-			fail(w, 400, "请检查切换间隔：Mini App 5–60秒，Bot 60–3600秒")
+			fail(w, 400, "请检查切换间隔：Mini App 5–60秒，Bot 30–3600秒")
 		}
 		return
 	}

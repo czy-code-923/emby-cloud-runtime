@@ -27,7 +27,7 @@ func (s *Store) Promotions() PromotionSettings {
 	return v
 }
 func (s *Store) SavePromotions(v PromotionSettings) error {
-	if len(v.Items) > 8 || v.Interval < 5 || v.Interval > 60 || v.BotInterval < 60 || v.BotInterval > 3600 {
+	if len(v.Items) > 8 || v.Interval < 5 || v.Interval > 60 || v.BotInterval < 30 || v.BotInterval > 3600 {
 		return ErrInvalid
 	}
 	s.mu.Lock()

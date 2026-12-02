@@ -340,6 +340,10 @@ func (a *App) handleTelegramUpdate(ctx context.Context, update *telegramUpdate) 
 			return
 		}
 		if command == "/start" {
+			// Promotion paging must not recreate the pin or append a main panel.
+			if len(args) == 1 && a.handlePromotionNavigation(ctx, message.From, chatID, args[0]) {
+				return
+			}
 			// Clearing private history does not notify bots. A fresh owned card on
 			// explicit startup restores the image, link and pin even when the old
 			// message remains accessible to the bot but was removed for this viewer.

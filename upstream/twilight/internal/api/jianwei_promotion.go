@@ -8,6 +8,8 @@ import (
 	"html"
 	"net/http"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,6 +18,29 @@ import (
 
 var memberPromotionMu sync.Mutex
 
+// Telegram's pinned header only exposes an inline action for a single-button
+// keyboard. Keep navigation in the caption, leaving that action for the URL.
+func (a *App) promotionNavigation(ctx context.Context, index, count int) string {
+	link, _ := a.telegramDeepLink(ctx, "promo_")
+	if link == "" {
+		return fmt.Sprintf("\n\n%d / %d · 自动切换", index+1, count)
+	}
+	return fmt.Sprintf("\n\n<a href=\"%s%d\">‹ 上一条</a>　%d / %d　<a href=\"%s%d\">下一条 ›</a>", html.EscapeString(link), (index+count-1)%count, index+1, count, html.EscapeString(link), (index+1)%count)
+}
+
+func (a *App) handlePromotionNavigation(ctx context.Context, from telegramUser, chatID int64, payload string) bool {
+	if !strings.HasPrefix(payload, "promo_") {
+		return false
+	}
+	index, err := strconv.Atoi(strings.TrimPrefix(payload, "promo_"))
+	u, exists := a.store().FindUserByTelegramID(from.ID)
+	if from.IsBot || from.ID <= 0 || chatID != from.ID || !exists || !u.Active || err != nil || index < 0 || index >= len(activePromotions(a.promotionSettings())) || !a.allowRate(ctx, rateKey("promotion-flip:", u.UID), 20, time.Minute) {
+		return true
+	}
+	_ = a.syncMemberPromotionAt(ctx, u, false, index)
+	return true
+}
+
 // A bot-owned pinned message is separate from Telegram's sponsored action bar
 // and from the branded main-panel photo. Never broadcast on config saves.
 func (a *App) syncMemberPromotion(ctx context.Context, user store.User, example bool) error {
@@ -23,6 +48,8 @@ func (a *App) syncMemberPromotion(ctx context.Context, user store.User, example 
 }
 func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, example bool, index int, restart ...bool) error {
 	fresh := len(restart) > 0 && restart[0]
+	manual := index >= 0 && !fresh && !example
+	now := time.Now().Unix()
 	if user.TelegramID <= 0 || !a.telegramAvailable() {
 		return nil
 	}
@@ -38,7 +65,15 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 	enabled := u.Active && len(cards) > 0
 	if enabled {
 		if index < 0 {
-			index = int(time.Now().Unix()/int64(max(60, settings.BotInterval))) % len(cards)
+			index = int(now/int64(max(30, settings.BotInterval))) % len(cards)
+			if !fresh && u.TelegramPromotionHoldUntil > now {
+				for i, p := range cards {
+					if p.ID == u.TelegramPromotionSelected {
+						index = i
+						break
+					}
+				}
+			}
 		}
 		index = (index%len(cards) + len(cards)) % len(cards)
 		p := cards[index]
@@ -51,6 +86,9 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 		image = ""
 	}
 	old := u.TelegramPromotionID
+	receiptCurrent := func(v *store.User) bool {
+		return v.TelegramID == u.TelegramID && v.TelegramPromotionID == u.TelegramPromotionID && v.TelegramPromotionChat == u.TelegramPromotionChat && v.TelegramPromotionHash == u.TelegramPromotionHash && v.TelegramPromotionSelected == u.TelegramPromotionSelected && v.TelegramPromotionHoldUntil == u.TelegramPromotionHoldUntil
+	}
 	// Message identifiers belong to one chat, including after Telegram rebind.
 	if u.TelegramPromotionChat != u.TelegramID {
 		old = 0
@@ -65,33 +103,48 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 		if u.TelegramPromotionID > 0 {
 			remove(old)
 			_, err := a.store().UpdateUser(u.UID, func(v *store.User) error {
-				if v.TelegramPromotionID != u.TelegramPromotionID || v.TelegramPromotionChat != u.TelegramPromotionChat {
+				if !receiptCurrent(v) {
 					return store.ErrConflict
 				}
 				v.TelegramPromotionChat = 0
 				v.TelegramPromotionID = 0
 				v.TelegramPromotionHash = ""
+				v.TelegramPromotionSelected = ""
+				v.TelegramPromotionHoldUntil = 0
 				return nil
 			})
 			return err
 		}
 		return nil
 	}
-	digest := sha256.Sum256([]byte(text + "\x00" + target + "\x00" + image + fmt.Sprint(index, len(cards))))
+	navigation := ""
+	if len(cards) > 1 && !example {
+		navigation = a.promotionNavigation(ctx, index, len(cards))
+	}
+	digest := sha256.Sum256([]byte("single-action-v2\x00" + text + "\x00" + target + "\x00" + image + navigation + fmt.Sprint(index, len(cards))))
 	hash := fmt.Sprintf("%x", digest)
-	if old > 0 && u.TelegramPromotionHash == hash && !fresh {
+	if old > 0 && u.TelegramPromotionHash == hash && !fresh && !manual {
 		return nil
 	}
 	caption := "<b>推广 · 管理员推荐</b>\n\n" + html.EscapeString(truncateString(text, 400))
 	if target != "" {
 		caption += "\n\n<a href=\"" + html.EscapeString(target) + "\">打开推荐内容 ↗</a>"
 	}
+	caption += navigation
 	rows := [][]map[string]any{}
 	if target != "" {
 		rows = append(rows, []map[string]any{{"text": "打开推荐内容 ↗", "url": target}})
 	}
-	if len(cards) > 1 && !example {
-		rows = append(rows, []map[string]any{{"text": "‹ 上一条", "callback_data": fmt.Sprintf("jwp:%d", (index+len(cards)-1)%len(cards))}, {"text": fmt.Sprintf("%d / %d", index+1, len(cards)), "callback_data": fmt.Sprintf("jwp:%d", index)}, {"text": "下一条 ›", "callback_data": fmt.Sprintf("jwp:%d", (index+1)%len(cards))}})
+	selection := func(v *store.User) {
+		v.TelegramPromotionSelected = ""
+		v.TelegramPromotionHoldUntil = 0
+		if manual {
+			v.TelegramPromotionSelected = cards[index].ID
+			v.TelegramPromotionHoldUntil = now + int64(max(30, settings.BotInterval))
+		} else if !fresh && !example && u.TelegramPromotionHoldUntil > now && cards[index].ID == u.TelegramPromotionSelected {
+			v.TelegramPromotionSelected = u.TelegramPromotionSelected
+			v.TelegramPromotionHoldUntil = u.TelegramPromotionHoldUntil
+		}
 	}
 	// Edit the same pinned card so rotation does not fill the user's history.
 	if old > 0 && !example && !fresh {
@@ -107,10 +160,11 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 		}
 		if _, e := telegramPostResult[json.RawMessage](a, ctx, method, edit, 8*time.Second); e == nil {
 			_, e = a.store().UpdateUser(u.UID, func(v *store.User) error {
-				if v.TelegramID != u.TelegramID || v.TelegramPromotionID != u.TelegramPromotionID || v.TelegramPromotionChat != u.TelegramPromotionChat {
+				if !receiptCurrent(v) {
 					return store.ErrConflict
 				}
 				v.TelegramPromotionHash = hash
+				selection(v)
 				return nil
 			})
 			return e
@@ -134,12 +188,13 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 		return fmt.Errorf("promotion receipt missing")
 	}
 	if _, err = a.store().UpdateUser(u.UID, func(v *store.User) error {
-		if v.TelegramID != u.TelegramID || v.TelegramPromotionID != u.TelegramPromotionID || v.TelegramPromotionChat != u.TelegramPromotionChat {
+		if !receiptCurrent(v) {
 			return store.ErrConflict
 		}
 		v.TelegramPromotionChat = u.TelegramID
 		v.TelegramPromotionID = sent.ID
 		v.TelegramPromotionHash = hash
+		selection(v)
 		return nil
 	}); err != nil {
 		remove(sent.ID)
@@ -188,7 +243,7 @@ func (a *App) rotateExistingPromotions(ctx context.Context) {
 	}
 	sort.Slice(users, func(i, j int) bool { return users[i].UID < users[j].UID })
 	if len(users) > 100 {
-		batch := int(time.Now().Unix()/int64(max(60, a.promotionSettings().BotInterval))) % ((len(users) + 99) / 100)
+		batch := int(time.Now().Unix()/int64(max(30, a.promotionSettings().BotInterval))) % ((len(users) + 99) / 100)
 		start := batch * 100
 		users = users[start:min(start+100, len(users))]
 	}

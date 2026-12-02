@@ -184,19 +184,21 @@ type State struct {
 }
 
 type User struct {
-	TelegramPromotionChat  int64                  `json:"telegram_promotion_chat,omitempty"`
-	TelegramPromotionID    int64                  `json:"telegram_promotion_id,omitempty"`
-	TelegramPromotionHash  string                 `json:"telegram_promotion_hash,omitempty"`
-	WhitelistUntil         int64                  `json:"whitelist_until,omitempty"`
-	RetentionAccessUntil   int64                  `json:"retention_access_until,omitempty"`
-	RetentionManaged       bool                   `json:"retention_managed,omitempty"`
-	MemberSecurityAttempts MemberSecurityAttempts `json:"member_security_attempts,omitempty"`
-	SecurityCodeHash       string                 `json:"security_code_hash,omitempty"`
-	MediaMaxDevices        *int                   `json:"media_max_devices,omitempty"`
-	MediaMaxStreams        *int                   `json:"media_max_streams,omitempty"`
-	MediaPolicyManaged     bool                   `json:"media_policy_managed,omitempty"`
-	MediaDevices           []MediaDevice          `json:"media_devices,omitempty"`
-	MediaRevokedDevices    []string               `json:"media_revoked_devices,omitempty"`
+	TelegramPromotionChat      int64                  `json:"telegram_promotion_chat,omitempty"`
+	TelegramPromotionID        int64                  `json:"telegram_promotion_id,omitempty"`
+	TelegramPromotionHash      string                 `json:"telegram_promotion_hash,omitempty"`
+	TelegramPromotionSelected  string                 `json:"telegram_promotion_selected,omitempty"`
+	TelegramPromotionHoldUntil int64                  `json:"telegram_promotion_hold_until,omitempty"`
+	WhitelistUntil             int64                  `json:"whitelist_until,omitempty"`
+	RetentionAccessUntil       int64                  `json:"retention_access_until,omitempty"`
+	RetentionManaged           bool                   `json:"retention_managed,omitempty"`
+	MemberSecurityAttempts     MemberSecurityAttempts `json:"member_security_attempts,omitempty"`
+	SecurityCodeHash           string                 `json:"security_code_hash,omitempty"`
+	MediaMaxDevices            *int                   `json:"media_max_devices,omitempty"`
+	MediaMaxStreams            *int                   `json:"media_max_streams,omitempty"`
+	MediaPolicyManaged         bool                   `json:"media_policy_managed,omitempty"`
+	MediaDevices               []MediaDevice          `json:"media_devices,omitempty"`
+	MediaRevokedDevices        []string               `json:"media_revoked_devices,omitempty"`
 
 	UID              int64  `json:"uid"`
 	Username         string `json:"username"`

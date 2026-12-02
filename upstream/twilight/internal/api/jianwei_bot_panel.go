@@ -78,7 +78,7 @@ func (a *App) telegramHandleMemberCallback(ctx context.Context, callback *telegr
 		}
 		u, exists := a.store().FindUserByTelegramID(callback.From.ID)
 		index, err := strconv.Atoi(strings.TrimPrefix(callback.Data, "jwp:"))
-		if !exists || !u.Active || err != nil || index < 0 || index > 7 || u.TelegramPromotionID != callback.Message.MessageID || !a.allowRate(ctx, rateKey("promotion-flip:", u.UID), 20, time.Minute) {
+		if !exists || !u.Active || err != nil || index < 0 || index >= len(activePromotions(a.promotionSettings())) || u.TelegramPromotionID != callback.Message.MessageID || !a.allowRate(ctx, rateKey("promotion-flip:", u.UID), 20, time.Minute) {
 			return true
 		}
 		_ = a.telegramAnswerCallbackQuery(ctx, callback.ID, "", false)
