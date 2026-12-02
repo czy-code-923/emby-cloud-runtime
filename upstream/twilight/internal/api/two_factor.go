@@ -42,7 +42,10 @@ func (a *App) twoFactorPassword(w http.ResponseWriter, r *http.Request, payload 
 		failWithCode(w, 429, ErrRateLimited, "验证过于频繁，请稍后再试")
 		return false
 	}
-	if !verifyPasswordThrottled(stringValue(payload, "password"), current(r).User.PasswordHash) {
+	// All second confirmations use the current shared user record. Never copy an
+	// administrator password into an integration or retain a principal's old hash.
+	user, exists := a.store().User(uid)
+	if !exists || !user.Active || !verifyPasswordThrottled(stringValue(payload, "password"), user.PasswordHash) {
 		failWithCode(w, 403, ErrPasswordOldMismatch, "当前密码不正确")
 		return false
 	}

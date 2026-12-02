@@ -1353,6 +1353,13 @@
     "adminIdentity": "管理员"
   },
   "mediaManager": {
+    "apiTitle": "API 密钥与连接位置",
+    "apiKeys": "生成与管理 API 密钥",
+    "apiInputs": "打开后台连接填写位置",
+    "passwordCurrent": "二次验证使用原用户系统中该密钥所属管理员的当前网页密码；改密后输入新密码即可，媒体管家不保存该密码。既有工作器密钥仍保持独立有效期与权限。",
+    "showInput": "显示当前输入",
+    "hideInput": "隐藏当前输入",
+
     "title": "见微媒体管家",
     "description": "求片、追新、刮削与多网盘调度。用户与会员权益仍由用户管理系统统一管理。",
     "privateTitle": "内网网页总控",

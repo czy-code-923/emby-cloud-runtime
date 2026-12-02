@@ -4341,6 +4341,13 @@
     "adminIdentity": "Administrator"
   },
   "mediaManager": {
+    "apiTitle": "API keys and integrations",
+    "apiKeys": "Generate and manage API keys",
+    "apiInputs": "Open integration credential fields",
+    "passwordCurrent": "Second confirmations use the current password of the owning administrator in the user system. After changing it, enter the new password; the media manager does not store it. Existing worker keys keep their limited scope.",
+    "showInput": "Show current input",
+    "hideInput": "Hide current input",
+
     "title": "见微媒体管家",
     "description": "求片、追新、刮削与多网盘调度。用户与会员权益仍由用户管理系统统一管理。",
     "privateTitle": "内网网页总控",

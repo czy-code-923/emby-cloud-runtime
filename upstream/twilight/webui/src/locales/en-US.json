@@ -4357,6 +4357,13 @@
     "adminIdentity": "Administrator"
   },
   "mediaManager": {
+    "apiTitle": "API keys and integrations",
+    "apiKeys": "Generate and manage API keys",
+    "apiInputs": "Open integration credential fields",
+    "passwordCurrent": "Second confirmations use the current password of the owning administrator in the user system. After changing it, enter the new password; the media manager does not store it. Existing worker keys keep their limited scope.",
+    "showInput": "Show current input",
+    "hideInput": "Hide current input",
+
     "title": "Jianwei Media Manager",
     "description": "Media requests, series tracking, metadata and cloud scheduling. Membership remains managed by the user management system.",
     "privateTitle": "Private web console",

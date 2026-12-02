@@ -4357,6 +4357,13 @@
     "adminIdentity": "管理员"
   },
   "mediaManager": {
+    "apiTitle": "API 金鑰與連線位置",
+    "apiKeys": "產生與管理 API 金鑰",
+    "apiInputs": "開啟後台連線填寫位置",
+    "passwordCurrent": "二次驗證使用原使用者系統中該金鑰所屬管理員的目前網頁密碼；改密後輸入新密碼，媒體管家不儲存此密碼。既有工作器金鑰仍保持獨立效期與權限。",
+    "showInput": "顯示目前輸入",
+    "hideInput": "隱藏目前輸入",
+
     "title": "見微媒體管家",
     "description": "求片、追新、刮削與多網盤調度。用戶與會員權益仍由用戶管理系統統一管理。",
     "privateTitle": "內網網頁總控",

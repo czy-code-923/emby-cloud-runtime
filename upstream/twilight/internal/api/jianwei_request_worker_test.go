@@ -174,6 +174,16 @@ func TestJianweiMediaWorkerRenewalRequiresOwnerPassword(t *testing.T) {
 	if w := call("GET", "/api/v2/integrations/media-worker", ""); w.Code != 200 {
 		t.Fatal(w.Code, w.Body)
 	}
+	newHash, _ := security.HashPassword("fixture-renew-rotated")
+	if _, err = a.store().UpdateUser(u.UID, func(current *store.User) error { current.PasswordHash = newHash; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if w := call("POST", path, "fixture-renew-password"); w.Code != 403 {
+		t.Fatal("old password survived administrator rotation", w.Code)
+	}
+	if w := call("POST", path, "fixture-renew-rotated"); w.Code != 200 {
+		t.Fatal("current password did not renew existing worker key", w.Code, w.Body)
+	}
 	_, err = a.store().UpdateAPIKey(u.UID, key.ID, func(k *store.APIKey) error { k.Enabled = false; return nil })
 	if err != nil {
 		t.Fatal(err)
