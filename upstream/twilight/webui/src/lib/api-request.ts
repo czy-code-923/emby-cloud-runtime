@@ -472,6 +472,10 @@ export async function apiRequest<T>(
     headers["X-Twilight-Client"] = "webui";
   }
 
+  if (extra.intent && !hasHeader(headers, "x-twilight-intent")) {
+    headers["X-Twilight-Intent"] = extra.intent;
+  }
+
   const apiVersion = extra.apiVersion ?? DEFAULT_API_VERSION;
   const url = `${API_BASE}/api/${apiVersion}${endpoint}`;
   const isReadRequest = (method === "GET" || method === "HEAD") && options.body === undefined;
