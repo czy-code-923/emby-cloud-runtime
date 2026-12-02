@@ -8,9 +8,57 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/prejudice-studio/twilight/internal/store"
 )
+
+func TestJianweiMemberRankIncludesMoviesAndWholeSeries(t *testing.T) {
+	a := newTestApp(t)
+	a.cfg().PlayRankEnabled = true
+	a.cfg().PlayRankUserVisible = true
+	u, err := a.store().CreateUser(store.User{Username: "private-viewer", Active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Unix()
+	for _, record := range []store.PlaybackRecord{
+		{UID: u.UID, ItemID: "film-a", Title: "Film", MediaType: "Movie", PlayedAt: now - 3, Duration: 60},
+		{UID: u.UID, ItemID: "ep1", Title: "Pilot", SeriesName: "Series", MediaType: "Episode", PlayedAt: now - 2, Duration: 30},
+		{UID: u.UID, ItemID: "ep2", Title: "Next", SeriesName: "Series", MediaType: "Episode", PlayedAt: now - 1, Duration: 40},
+	} {
+		if err := a.store().AddPlaybackRecord(record); err != nil {
+			t.Fatal(err)
+		}
+	}
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"Items":[{"Id":"ep1","Type":"Episode","SeriesId":"series-1"},{"Id":"ep2","Type":"Episode","SeriesId":"series-1"}]}`))
+	}))
+	defer remote.Close()
+	a.cfg().EmbyURL, a.cfg().EmbyToken = remote.URL, "fixture"
+	w := httptest.NewRecorder()
+	a.handleMemberRank(w, httptest.NewRequest("GET", "/api/v2/miniapp/rank", nil), nil)
+	var result struct {
+		Data struct {
+			Items []struct {
+				Title  string `json:"title"`
+				Poster string `json:"poster_url"`
+				Plays  int    `json:"plays"`
+			} `json:"items"`
+		} `json:"data"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || len(result.Data.Items) != 2 {
+		t.Fatal("missing movie or merged series", w.Body)
+	}
+	items := result.Data.Items
+	if items[0].Title != "Series" || items[0].Plays != 2 || items[0].Poster != "/api/v2/miniapp/media/series-1/image" || items[1].Title != "Film" || items[1].Poster != "/api/v2/miniapp/media/film-a/image" {
+		t.Fatalf("wrong mixed ranking or artwork: %+v", items)
+	}
+	if strings.Contains(w.Body.String(), "private-viewer") || strings.Contains(w.Body.String(), `"uid"`) {
+		t.Fatal("member rank exposed identity")
+	}
+}
 
 func TestJianweiDiscoveryUsesBoundEmbyUserAndSafeProjection(t *testing.T) {
 	a := newTestApp(t)

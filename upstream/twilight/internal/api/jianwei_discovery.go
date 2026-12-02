@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -34,11 +35,30 @@ func (a *App) handleMemberRank(w http.ResponseWriter, r *http.Request, _ Params)
 	// internal URLs or administrator-only refresh controls.
 	q := playRankRequest{rangeKey: "week", since: playRankWindow(time.Now(), "week"), limit: 20, groupBy: playRankGroupSeries, sortBy: playRankSortPlays}
 	data := a.playRankData(r.Context(), q, false, false)
-	items := []map[string]any{}
-	if media, ok := data["media"].([]map[string]any); ok {
-		for _, m := range media {
-			items = append(items, map[string]any{"poster_url": memberMediaImageURL(asString(m["item_id"])), "title": m["title"], "plays": m["plays"], "duration": m["duration"], "viewers": m["viewers"]})
+	media, _ := data["media"].([]map[string]any)
+	q.groupBy = playRankGroupMovie
+	movies := a.playRankData(r.Context(), q, false, false)
+	movieRows, _ := movies["media"].([]map[string]any)
+	// Copy before sorting; both source slices belong to the shared rank cache.
+	combined := append(append([]map[string]any{}, media...), movieRows...)
+	sort.SliceStable(combined, func(i, j int) bool {
+		left, right := combined[i], combined[j]
+		if numeric(left["plays"]) != numeric(right["plays"]) {
+			return numeric(left["plays"]) > numeric(right["plays"])
 		}
+		if numeric(left["duration"]) != numeric(right["duration"]) {
+			return numeric(left["duration"]) > numeric(right["duration"])
+		}
+		return asString(left["title"]) < asString(right["title"])
+	})
+	items := []map[string]any{}
+	for _, m := range combined[:min(20, len(combined))] {
+		poster := asString(m["poster_url"])
+		id := ""
+		if strings.HasPrefix(poster, "/api/v2/emby/items/") && strings.HasSuffix(poster, "/image") {
+			id = strings.TrimSuffix(strings.TrimPrefix(poster, "/api/v2/emby/items/"), "/image")
+		}
+		items = append(items, map[string]any{"poster_url": memberMediaImageURL(id), "title": m["title"], "plays": m["plays"], "duration": m["duration"], "viewers": m["viewers"]})
 	}
 	ok(w, "OK", map[string]any{"items": items, "range": "week", "updated_at": data["updated_at"]})
 }
@@ -268,6 +288,12 @@ func (a *App) telegramDiscovery(ctx context.Context, c telegramCommandCtx) {
 		}
 		if c.Command == "/favorites" || c.Command == "/library" {
 			text += "\n/favorite 编号 · /unfavorite 编号"
+		}
+	}
+	if c.Command == "/announcements" {
+		text += "\n以上为公告摘要；完整说明与软件下载入口，请打开 Mini App → 发现 → 见微公告。"
+		if target := a.jianweiMiniURL(); target != "" {
+			rows = append(rows, []map[string]any{{"text": "完整公告 · Mini App", "web_app": map[string]any{"url": target}}})
 		}
 	}
 	rows = append(rows, []map[string]any{{"text": "‹ 返回主面板", "callback_data": "jw:/panel"}})
