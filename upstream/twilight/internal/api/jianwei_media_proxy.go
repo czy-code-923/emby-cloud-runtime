@@ -89,6 +89,10 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 		fail(w, 400, "无效媒体请求")
 		return
 	}
+	if err := a.restoreStreamReference(r, uri); err != nil {
+		fail(w, 403, "播放引用无效")
+		return
+	}
 	nativeImageTag, imageErr := a.restoreImageCapability(r, uri)
 	if imageErr != nil {
 		fail(w, 403, "图片访问引用无效")
@@ -132,6 +136,7 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 		// Native generic item APIs omit per-user data without an explicit UserId.
 		q := uri.Query()
 		setMediaQuery(q, "UserId", proxyUser.EmbyID)
+		q.Del("jw_stream")
 		if r.Method == http.MethodGet {
 			setMediaQuery(q, "EnableUserData", "true")
 		}
@@ -234,6 +239,7 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 				requested = itemParts[1]
 			}
 			a.enrichCompanionMedia(r.Context(), data, requested)
+			a.projectCompanionStreamPaths(r, uri, data, requested)
 			a.signMediaImages(r, uri, data)
 			raw, e = json.Marshal(data)
 			if e != nil {

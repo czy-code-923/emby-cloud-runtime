@@ -170,6 +170,7 @@ func (s *mediaRouteScope) serveCollection(w http.ResponseWriter, r *http.Request
 		visible[i] = item
 	}
 	s.a.enrichCompanionMedia(r.Context(), visible)
+	s.a.projectCompanionStreamPaths(r, uri, visible, "")
 	s.a.signMediaImages(r, uri, visible)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "private, no-store")

@@ -1,0 +1,85 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+func TestJianweiStreamReferencePreservesSubjectPathSourceAndHost(t *testing.T) {
+	a := newTestApp(t)
+	a.cfg().BotInternalSecret = strings.Repeat("fixture-stream-secret", 3)
+	uri, _ := url.Parse("/Users/user/Items/66")
+	r := httptest.NewRequest("GET", uri.String(), nil)
+	r.Header.Set("X-JW-Host", "ordinary.example")
+	r.Header.Set("X-Emby-Token", "private-fixture-native-token")
+	r.Header.Set("X-Emby-Device-Id", "phone")
+	source := map[string]any{"Id": "native-source", "Container": "mkv", "Path": "http://jianwei-scheduler:8090/internal/source/id/file.mkv?sig=private-source-signature", "ProbePath": "private-probe"}
+	item := map[string]any{"Id": "66", "Type": "Episode", "UserData": map[string]any{"IsFavorite": true}, "MediaSources": []any{source}}
+	a.projectCompanionStreamPaths(r, uri, item, "")
+	public := asString(source["Path"])
+	if !strings.HasPrefix(public, "https://ordinary.example/Videos/66/stream.mkv?") || strings.Contains(public, "private-fixture") || strings.Contains(public, "private-source") || source["ProbePath"] != nil || !item["UserData"].(map[string]any)["IsFavorite"].(bool) {
+		t.Fatal("private path leaked or native state changed")
+	}
+	for _, tc := range []struct {
+		kind, host, path, device, source string
+		allowed                          bool
+	}{
+		{"GET", "ordinary.example", "/Videos/66/stream.mkv", "", "native-source", true},
+		{"HEAD", "ordinary.example", "/emby/Videos/66/stream.mkv", "phone", "native-source", true},
+		{"GET", "exclusive.example", "/Videos/66/stream.mkv", "", "native-source", false},
+		{"GET", "ordinary.example", "/Videos/67/stream.mkv", "", "native-source", false},
+		{"GET", "ordinary.example", "/Videos/66/stream.mkv", "spoofed", "native-source", false},
+		{"GET", "ordinary.example", "/Videos/66/stream.mkv", "", "other-source", false},
+		{"POST", "ordinary.example", "/Videos/66/stream.mkv", "", "native-source", false},
+	} {
+		target, _ := url.Parse(public)
+		q := target.Query()
+		q.Set("MediaSourceId", tc.source)
+		target.Path = tc.path
+		target.RawQuery = q.Encode()
+		req := httptest.NewRequest(tc.kind, target.RequestURI(), nil)
+		req.Header.Set("X-JW-Host", tc.host)
+		req.Header.Set("X-Emby-Device-Id", tc.device)
+		err := a.restoreStreamReference(req, target)
+		if (err == nil) != tc.allowed {
+			t.Fatal("reference boundary", tc, err)
+		}
+		if tc.allowed && req.Header.Get("X-Emby-Token") != "private-fixture-native-token" {
+			t.Fatal("subject not restored")
+		}
+	}
+}
+
+func TestJianweiManagedCloudFailureNeverFallsBackToEmbyByteProxy(t *testing.T) {
+	a := newTestApp(t)
+	managed := true
+	native := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := "/media/local.mkv"
+		if managed {
+			path = "http://jianwei-scheduler:8090/internal/source/fixture/movie.mkv?sig=private"
+		}
+		json.NewEncoder(w).Encode(map[string]any{"Id": "66", "MediaSources": []any{map[string]any{"Id": "native-source", "Path": path}}})
+	}))
+	defer native.Close()
+	a.cfg().EmbyURL = native.URL
+	resolver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(503) }))
+	defer resolver.Close()
+	t.Setenv("JW_MEDIA_RESOLVER_URL", resolver.URL)
+	t.Setenv("JW_MEDIA_RESOLVER_SECRET", strings.Repeat("x", 40))
+	uri, _ := url.Parse("/Videos/66/original.mkv?MediaSourceId=native-source")
+	r := httptest.NewRequest("GET", uri.String(), nil)
+	r.Header.Set("X-Emby-Token", "fixture-token")
+	out := httptest.NewRecorder()
+	if !a.tryMediaResolver(out, r, uri, "user") || out.Code != 503 {
+		t.Fatal("cloud failure bypassed account pool", out.Code)
+	}
+	managed = false
+	out = httptest.NewRecorder()
+	if a.tryMediaResolver(out, r, uri, "user") {
+		t.Fatal("native local media lost its original path")
+	}
+}

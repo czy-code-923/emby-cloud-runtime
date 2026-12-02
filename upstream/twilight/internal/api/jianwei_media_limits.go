@@ -144,6 +144,10 @@ func (a *App) handleMediaGatewayAccess(w http.ResponseWriter, r *http.Request, _
 	if strings.HasPrefix(path, "/emby/") {
 		path = strings.TrimPrefix(path, "/emby")
 	}
+	if err := a.restoreStreamReference(r, uri); err != nil {
+		fail(w, 403, "播放引用已失效，请刷新播放信息")
+		return
+	}
 	if _, err := a.restoreImageCapability(r, uri); err != nil {
 		fail(w, 403, "图片访问引用已失效，请刷新媒体列表")
 		return
