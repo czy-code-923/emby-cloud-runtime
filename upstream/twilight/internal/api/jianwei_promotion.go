@@ -22,7 +22,7 @@ func (a *App) syncMemberPromotion(ctx context.Context, user store.User, example 
 	return a.syncMemberPromotionAt(ctx, user, example, -1)
 }
 func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, example bool, index int) error {
-	if user.TelegramID <= 0 || !user.Active || !a.telegramAvailable() {
+	if user.TelegramID <= 0 || !a.telegramAvailable() {
 		return nil
 	}
 	memberPromotionMu.Lock()
@@ -34,7 +34,7 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 	settings := a.promotionSettings()
 	cards := activePromotions(settings)
 	text, target, image := "", "", ""
-	enabled := len(cards) > 0
+	enabled := u.Active && len(cards) > 0
 	if enabled {
 		if index < 0 {
 			index = int(time.Now().Unix()/int64(max(60, settings.BotInterval))) % len(cards)

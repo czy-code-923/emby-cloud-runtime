@@ -61,5 +61,9 @@ func memberViewing(state RetentionState, uid, now int64) MemberViewing {
 	if poll < 0 || poll > now {
 		poll = 0
 	}
-	return MemberViewing{Available: true, WindowStart: start, WindowEnd: now, Seconds: seconds, HasWindowRecords: len(merged) > 0, LastWatchedAt: last, LastPoll: poll, Quality: quality, Source: "authenticated_emby_playback"}
+	source := "emby_server_session_samples"
+	if state.LastReport > 0 {
+		source = "authenticated_emby_playback"
+	}
+	return MemberViewing{Available: true, WindowStart: start, WindowEnd: now, Seconds: seconds, HasWindowRecords: len(merged) > 0, LastWatchedAt: last, LastPoll: poll, Quality: quality, Source: source}
 }

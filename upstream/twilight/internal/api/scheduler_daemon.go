@@ -485,7 +485,14 @@ func (a *App) schedulerDefaultTriggerSpec(jobID string) map[string]any {
 	case "telegram_chat_health":
 		return map[string]any{"type": "interval", "seconds": 3600}
 	case "promotion_rotation":
-		if len(activePromotions(a.promotionSettings())) < 2 {
+		tracked := false
+		for _, u := range a.store().ListUsers() {
+			if u.TelegramPromotionID > 0 {
+				tracked = true
+				break
+			}
+		}
+		if !tracked {
 			return map[string]any{"type": "disabled"}
 		}
 		return map[string]any{"type": "interval", "seconds": max(60, a.promotionSettings().BotInterval)}
