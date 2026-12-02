@@ -3777,7 +3777,7 @@
     "rank": "Popular this week",
     "favorites": "My favorites",
     "library": "Library",
-    "rankHelp": "This week’s films and series, based on synced playback records, not live viewers.",
+    "rankHelp": "Rankings follow the selected period and category, using synced playback records rather than live viewer counts.",
     "favoritesHelp": "Synced with your Emby favorites. Search the library to add films and series.",
     "searchTitle": "Search titles",
     "search": "Search",
