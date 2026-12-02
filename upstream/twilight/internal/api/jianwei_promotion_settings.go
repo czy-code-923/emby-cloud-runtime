@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/prejudice-studio/twilight/internal/store"
 	"net/http"
 	"strings"
+	"time"
 )
 
 func promotionURL(raw string) string {
@@ -80,10 +82,23 @@ func (a *App) handlePromotions(w http.ResponseWriter, r *http.Request, _ Params)
 			}
 			*value = clean
 		}
-		if p.ShowLink && p.URL == "" {
+		if v.Enabled && p.Enabled && p.ShowLink && p.URL == "" {
 			fail(w, 400, "开启跳转按钮前请填写该条推广的目标链接")
 			return
 		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	for i := range v.Items {
+		if !v.Enabled || !v.Items[i].Enabled {
+			continue
+		}
+		image, err := a.importPromotionImage(ctx, v.Items[i].Image)
+		if err != nil {
+			fail(w, 400, err.Error())
+			return
+		}
+		v.Items[i].Image = image
 	}
 	if err := a.store().SavePromotions(v); err != nil {
 		if err == store.ErrConflict {

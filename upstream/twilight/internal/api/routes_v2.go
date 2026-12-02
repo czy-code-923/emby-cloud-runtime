@@ -42,6 +42,7 @@ func (a *App) registerV2Routes() {
 	a.add(http.MethodGet, "/api/v2/admin/settings-index", AuthAdmin, a.handleSettingsIndex)
 	a.add(http.MethodGet, "/api/v2/admin/records/:kind", AuthAdmin, a.handleMaintenanceRecords)
 	a.add(http.MethodDelete, "/api/v2/admin/records/:kind/:id", AuthAdmin, a.handleMaintenanceRecords)
+	a.add(http.MethodGet, "/api/v2/miniapp/promotion-assets/:filename", AuthPublic, a.handleCommerceImage)
 	a.add(http.MethodPost, "/api/v2/admin/telegram/promotions/image", AuthAdmin, a.handlePromotionImageUpload)
 	a.add(http.MethodGet, "/api/v2/admin/telegram/promotions", AuthAdmin, a.handlePromotions)
 	a.add(http.MethodPut, "/api/v2/admin/telegram/promotions", AuthAdmin, a.handlePromotions)

@@ -79,6 +79,13 @@ func (a *App) memberAccount(user store.User) map[string]any {
 	}
 	promotions := a.promotionSettings()
 	cards := activePromotions(promotions)
+	for i := range cards {
+		if name := a.promotionAssetName(cards[i].Image); name != "" {
+			cards[i].Image = "/api/v2/miniapp/promotion-assets/" + name
+		} else {
+			cards[i].Image = ""
+		}
+	}
 	banner, bannerURL, bannerImage := "", "", ""
 	if len(cards) > 0 {
 		banner = cards[0].Text
