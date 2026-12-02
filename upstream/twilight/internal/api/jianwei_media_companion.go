@@ -17,8 +17,12 @@ import (
 
 func (a *App) companionViewer(r *http.Request, uri *url.URL, uid string) string {
 	token, _, _ := mediaAuthFields(r, uri)
+	return companionViewerHash(uid, a.mediaTokenHash(token))
+}
+
+func companionViewerHash(uid, tokenHash string) string {
 	mac := hmac.New(sha256.New, []byte(os.Getenv("JW_MEDIA_RESOLVER_SECRET")))
-	mac.Write([]byte(uid + "\x00" + a.mediaTokenHash(token)))
+	mac.Write([]byte(uid + "\x00" + tokenHash))
 	return hex.EncodeToString(mac.Sum(nil))
 }
 

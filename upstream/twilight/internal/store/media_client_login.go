@@ -1,6 +1,7 @@
 package store
 
 import (
+	"sort"
 	"strings"
 	"time"
 )
@@ -111,4 +112,19 @@ func (s *Store) MediaClientLogin(hash string) (MediaClientLogin, bool) {
 	defer s.mu.RUnlock()
 	v, ok := s.state.MediaClientLogins[hash]
 	return v, ok && v.ExpiresAt > time.Now().Unix()
+}
+
+// Internal opaque identifiers only; callers must verify the native user and
+// device are active. No raw credential is needed to renew an existing lease.
+func (s *Store) MediaClientLoginHashes(embyID, device string, now int64) []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	hashes := []string{}
+	for hash, login := range s.state.MediaClientLogins {
+		if embyID != "" && device != "" && login.EmbyID == embyID && login.DeviceID == device && login.ExpiresAt > now {
+			hashes = append(hashes, hash)
+		}
+	}
+	sort.Strings(hashes)
+	return hashes[:min(8, len(hashes))]
 }

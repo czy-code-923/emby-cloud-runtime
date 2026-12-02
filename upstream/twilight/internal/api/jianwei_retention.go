@@ -8,6 +8,7 @@ import (
 	"github.com/prejudice-studio/twilight/internal/security"
 	"github.com/prejudice-studio/twilight/internal/store"
 	"net/http"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -165,7 +166,8 @@ func (a *App) runRetention(ctx context.Context) (map[string]any, []string, error
 	a.runShopAdminNotices(ctx)
 	a.runMediaRequestNotices(ctx)
 	retentionEnabled := a.store().RetentionPolicy().Enabled
-	if !retentionEnabled && !a.cfg().PlayRankEnabled {
+	monitorPlayback := a.cfg().MediaLimitsEnabled || os.Getenv("JW_MEDIA_RESOLVER_URL") != ""
+	if !retentionEnabled && !a.cfg().PlayRankEnabled && !monitorPlayback {
 		return map[string]any{"success": true, "enabled": false}, nil, nil
 	}
 	now := time.Now().Unix()
@@ -187,14 +189,27 @@ func (a *App) runRetention(ctx context.Context) (map[string]any, []string, error
 		kind := strings.ToLower(asString(item["Type"]))
 		paused, _ := state["IsPaused"].(bool)
 		device := asString(s["DeviceId"])
-		if a.cfg().PlayRankEnabled && device != "" && !mediaDeviceRevoked(u, device) && memberSessionFresh(s, time.Now()) && (kind == "movie" || kind == "episode") {
-			_ = a.store().ObserveGatewayPlayback(store.PlaybackReport{UID: u.UID, Device: device, Item: asString(item["Id"]), Kind: kind, Title: asString(item["Name"]), SeriesName: asString(item["SeriesName"]), Position: int64(numeric(state["PositionTicks"])) / 10000000, Paused: paused}, now)
+		if u.Active && !u.EmbyDisabled && device != "" && !mediaDeviceRevoked(u, device) && memberSessionFresh(s, time.Now()) && (kind == "movie" || kind == "episode") {
+			itemID := asString(item["Id"])
+			if monitorPlayback {
+				// Mirror real native sessions (including WebSocket check-ins), never
+				// issue synthetic Emby playback events or award reserved-slot time.
+				_ = a.store().ClaimMediaPlayback(u.UID, device, itemID, now, func(user store.User) int { _, streams := mediaLimits(a.cfg(), user); return streams })
+				if os.Getenv("JW_MEDIA_RESOLVER_URL") != "" {
+					for _, hash := range a.store().MediaClientLoginHashes(u.EmbyID, device, now) {
+						sendCompanionPlayback(map[string]string{"viewer": companionViewerHash(u.EmbyID, hash), "item_id": itemID, "event": "progress"})
+					}
+				}
+			}
+			if a.cfg().PlayRankEnabled {
+				_ = a.store().ObserveGatewayPlayback(store.PlaybackReport{UID: u.UID, Device: device, Item: itemID, Kind: kind, Title: asString(item["Name"]), SeriesName: asString(item["SeriesName"]), Position: int64(numeric(state["PositionTicks"])) / 10000000, Paused: paused}, now)
+			}
 		}
 		observations = append(observations, store.RetentionObservation{UID: u.UID, Session: asString(s["Id"]), Item: asString(item["Id"]), Position: int64(numeric(state["PositionTicks"])) / 10000000, Playing: !paused && (kind == "movie" || kind == "episode")})
 	}
 	a.invalidatePlayRankCache()
 	if !retentionEnabled {
-		return map[string]any{"success": true, "enabled": false, "rank_sampling": true}, nil, nil
+		return map[string]any{"success": true, "enabled": false, "rank_sampling": a.cfg().PlayRankEnabled, "playback_monitoring": monitorPlayback}, nil, nil
 	}
 	if err = a.store().ObserveRetention(observations, now); err != nil {
 		return map[string]any{"success": false}, nil, err
