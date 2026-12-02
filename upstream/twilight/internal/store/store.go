@@ -165,6 +165,7 @@ type State struct {
 	IPBlacklist             map[string]IPBlacklistEntry            `json:"ip_blacklist"`
 	PlaybackRecords         []PlaybackRecord                       `json:"playback_records"`
 	PlaybackSessions        []PlaybackSession                      `json:"playback_sessions,omitempty"`
+	MediaPlaybackLive       map[string]MediaPlaybackLive           `json:"media_playback_live,omitempty"`
 	EmbyActivityLogs        []EmbyActivityLog                      `json:"emby_activity_logs,omitempty"`
 	NextEmbyActivityLogID   int64                                  `json:"next_emby_activity_log_id"`
 	RebindRequests          map[int64]RebindRequest                `json:"rebind_requests"`

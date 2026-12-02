@@ -142,6 +142,11 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 		}
 		uri.RawQuery = q.Encode()
 		w.Header().Set("Cache-Control", "private, no-store")
+		if r.Method == http.MethodGet && strings.HasSuffix(path, "/similar") {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"Items":[],"TotalRecordCount":0}`)
+			return
+		}
 	}
 	if ids, restricted := a.playbackRouteScope(normalizedPlaybackHost(&url.URL{Scheme: "https", Host: p.Host})); restricted && p.UID > 0 && !store.FullMediaAccess(proxyUser, time.Now().Unix()) {
 		u, found := a.store().User(p.UID)
@@ -173,6 +178,24 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 			return
 		}
 	}
+	report := a.authenticatedPlaybackReport(r, uri, p.UID)
+	if p.UID > 0 && (r.Method == http.MethodGet && mediaDirectItem(uri) != "" || report != nil && !report.Stopped) {
+		item := mediaDirectItem(uri)
+		token, device, _ := mediaAuthFields(r, uri)
+		if login, ok := a.store().MediaClientLogin(a.mediaTokenHash(token)); ok && device == "" {
+			device = login.DeviceID
+		}
+		if report != nil {
+			item = report.Item
+			device = report.Device
+		}
+		_, limit := mediaLimits(a.cfg(), proxyUser)
+		if device != "" && a.store().ClaimMediaPlayback(p.UID, device, item, time.Now().Unix(), func(u store.User) int { _, n := mediaLimits(a.cfg(), u); return n }) != nil {
+			w.Header().Set("Retry-After", "10")
+			fail(w, 429, fmt.Sprintf("已达到账号同时播放设备上限（%d），所有线路共用名额", limit))
+			return
+		}
+	}
 	if p.UID > 0 && a.tryMediaResolver(w, r, uri, proxyUser.EmbyID) {
 		return
 	}
@@ -192,6 +215,15 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 		out.Host = upstream.Host
 		out.Header.Del("Accept-Encoding")
 		out.Header.Del("Origin")
+		if p.UID > 0 {
+			token, device, _ := mediaAuthFields(r, uri)
+			if login, ok := a.store().MediaClientLogin(a.mediaTokenHash(token)); ok {
+				if device == "" {
+					device = login.DeviceID
+				}
+				out.Header.Set("X-Emby-Device-Id", device)
+			}
+		}
 		for key := range out.Header {
 			if strings.HasPrefix(strings.ToLower(key), "x-jw-") {
 				out.Header.Del(key)
@@ -200,13 +232,17 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 	}
 	proxy.FlushInterval = -1
 	playbackEvent := a.companionPlaybackEvent(r, uri, proxyUser.EmbyID)
-	report := a.authenticatedPlaybackReport(r, uri, p.UID)
 	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) { fail(w, 502, "媒体服务暂不可用") }
 	if p.UID > 0 {
 		proxy.ModifyResponse = func(resp *http.Response) error {
 			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 				sendCompanionPlayback(playbackEvent)
 				if report != nil {
+					_ = a.store().ObserveMediaPlayback(*report, time.Now().Unix())
+					a.invalidateEmbySessionsSnapshot()
+					a.embyDeviceAuditMu.Lock()
+					a.embyDeviceAuditUntil = time.Time{}
+					a.embyDeviceAuditMu.Unlock()
 					if err := a.store().ObservePlaybackReport(*report, time.Now().Unix()); err != nil {
 						zap.L().Warn("playback observation persistence failed", zap.Int64("uid", p.UID))
 					}

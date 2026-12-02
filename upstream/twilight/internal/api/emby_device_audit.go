@@ -267,6 +267,8 @@ func (a *App) buildEmbyDeviceAudit(ctx context.Context) (map[string]any, error) 
 		userName     string
 		ip           string
 		lastActivity string
+		playing      bool
+		paused       bool
 	}
 	sessions, sessionsErr := a.embySessionsSnapshot(ctx, false)
 	sessionsAvailable := sessionsErr == nil
@@ -286,6 +288,11 @@ func (a *App) buildEmbyDeviceAudit(ctx context.Context) (map[string]any, error) 
 			userName:     normalizeEmbyDisplayText(asString(s["UserName"])),
 			ip:           parseRemoteIP(asString(s["RemoteEndPoint"])),
 			lastActivity: firstNonEmpty(asString(s["LastActivityDate"]), asString(s["DateLastActivity"])),
+		}
+		if _, watching := embySessionNowPlaying(s); watching && memberSessionFresh(s, time.Now()) {
+			ps, _ := s["PlayState"].(map[string]any)
+			ls.paused, _ = ps["IsPaused"].(bool)
+			ls.playing = !ls.paused
 		}
 		if isTwilightEmbyDevice(ls.deviceID, ls.deviceName, ls.client) {
 			continue
@@ -384,6 +391,8 @@ func (a *App) buildEmbyDeviceAudit(ctx context.Context) (map[string]any, error) 
 			"ip":            live.ip,
 			"ip_approx":     false,
 			"online":        online,
+			"playing":       live.playing,
+			"paused":        live.paused,
 			"count":         1,
 		}
 		if !online {

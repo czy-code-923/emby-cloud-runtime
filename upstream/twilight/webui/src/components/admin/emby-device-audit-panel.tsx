@@ -201,7 +201,8 @@ export default function AdminDeviceAuditPanel({ embedded = false }: { embedded?:
 
   useEffect(() => {
     void reload(false);
-    return () => reloadAbortRef.current?.abort();
+    const timer=setInterval(()=>{if(document.visibilityState==='visible'&&!reloadAbortRef.current)void reload(false)},10000);
+    return () => {clearInterval(timer);reloadAbortRef.current?.abort()};
   }, [reload]);
 
   const toggleExpand = useCallback((id: string) => {
@@ -1028,7 +1029,7 @@ function UserAuditCard({
                             {formatIso(d.last_activity, locale)}
                           </td>
                           <td className="p-2.5">
-                            <StatusCell online={d.online} t={t} />
+                            {d.playing?<Badge>{t("ops.playingNow")}</Badge>:d.paused?<Badge variant="secondary">{t("ops.pausedNow")}</Badge>:<StatusCell online={d.online} t={t} />}
                           </td>
                         </tr>
                       ))}
@@ -1124,7 +1125,7 @@ function DeviceTableView({
                       {formatIso(d.last_activity, locale)}
                     </td>
                     <td className="p-2.5">
-                      <StatusCell online={d.online} t={t} />
+                      {d.playing?<Badge>{t("ops.playingNow")}</Badge>:d.paused?<Badge variant="secondary">{t("ops.pausedNow")}</Badge>:<StatusCell online={d.online} t={t} />}
                     </td>
                   </tr>
                 );

@@ -301,12 +301,23 @@ func (a *App) telegramDeviceButtons(ctx context.Context, c telegramCommandCtx) {
 	}
 	d, _ := data.(map[string]any)
 	items, _ := d["items"].([]any)
-	rows := [][]map[string]any{{memberButton("同步登录设备", "/device_sync")}}
+	rows := [][]map[string]any{{memberButton("刷新实时播放", "/devices"), memberButton("同步登录设备", "/device_sync")}}
 	playing := fmt.Sprint(d["playing_streams"])
 	if available, _ := d["sessions_available"].(bool); !available {
 		playing = "暂不可用"
 	}
 	message = fmt.Sprintf("见微 · 我的设备\n\n登录登记：%v / %v 台\n正在播放：%v / %v 路\n\n0表示不限。每条记录包含设备与软件。\n选择设备后输入安全码，退出本次登录并释放名额；设备可重新登录。", len(items), d["max_devices"], playing, d["max_streams"])
+	message += "\n所有播放线路共用账号名额。"
+	if live, ok := d["online"].([]any); ok {
+		for _, v := range live {
+			item, _ := v.(map[string]any)
+			status := "播放中"
+			if paused, _ := item["paused"].(bool); paused {
+				status = "已暂停"
+			}
+			message += "\n▶ " + truncateString(asString(item["name"]), 24) + " · " + asString(item["client"]) + " · " + status
+		}
+	}
 	page := 1
 	if len(c.Args) == 1 && strings.HasPrefix(c.Args[0], "page:") {
 		value, _ := strconv.Atoi(strings.TrimPrefix(c.Args[0], "page:"))

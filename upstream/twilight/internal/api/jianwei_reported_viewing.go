@@ -43,10 +43,15 @@ func (a *App) authenticatedPlaybackReport(r *http.Request, uri *url.URL, uid int
 		Ticks   *int64 `json:"PositionTicks"`
 		Paused  bool   `json:"IsPaused"`
 	}
-	if json.Unmarshal(raw, &b) != nil || !mediaID(b.ItemID) || b.Ticks == nil || *b.Ticks < 0 {
+	if json.Unmarshal(raw, &b) != nil || !mediaID(b.ItemID) || b.Ticks != nil && *b.Ticks < 0 {
 		return nil
 	}
 	_, device, _ := mediaAuthFields(r, uri)
+	if token, _, _ := mediaAuthFields(r, uri); device == "" {
+		if login, ok := a.store().MediaClientLogin(a.mediaTokenHash(token)); ok {
+			device = login.DeviceID
+		}
+	}
 	if device == "" {
 		device = b.Device
 	}
@@ -75,5 +80,9 @@ func (a *App) authenticatedPlaybackReport(r *http.Request, uri *url.URL, uid int
 		}{kind, now + 600}
 		reportedItemKinds.Unlock()
 	}
-	return &store.PlaybackReport{UID: uid, Device: device, Item: b.ItemID, Session: b.Session, Kind: kind, Position: *b.Ticks / 10000000, Paused: b.Paused, Started: path == "/sessions/playing", Stopped: path == "/sessions/playing/stopped"}
+	position := int64(0)
+	if b.Ticks != nil {
+		position = *b.Ticks / 10000000
+	}
+	return &store.PlaybackReport{UID: uid, Device: device, Item: b.ItemID, Session: b.Session, Kind: kind, Position: position, Paused: b.Paused, Started: path == "/sessions/playing", Stopped: path == "/sessions/playing/stopped"}
 }

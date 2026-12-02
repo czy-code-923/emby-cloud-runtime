@@ -3972,6 +3972,8 @@
     "setSecurityFirst": "尚未设置安全码，请先在上方设置安全码，再修改Emby密码。",
     "port": "端口",
     "loginDevices": "登录登记设备",
+    "playingNow": "播放中",
+    "pausedNow": "已暂停",
     "playingDevices": "正在播放设备",
     "syncDevices": "同步本人Emby登录设备",
     "paymentMethods": "收款渠道",

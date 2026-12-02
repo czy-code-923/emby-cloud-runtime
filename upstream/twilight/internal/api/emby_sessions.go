@@ -29,7 +29,7 @@ func (a *App) embySessionsSnapshot(ctx context.Context, force bool) ([]map[strin
 	defer a.embySessionsMu.Unlock()
 
 	if !force && a.embySessionsCache != nil && time.Now().Before(a.embySessionsUntil) {
-		return cloneEmbySessions(a.embySessionsCache), nil
+		return a.mergeReportedMediaSessions(cloneEmbySessions(a.embySessionsCache)), nil
 	}
 
 	var sessions []map[string]any
@@ -38,7 +38,56 @@ func (a *App) embySessionsSnapshot(ctx context.Context, force bool) ([]map[strin
 	}
 	a.embySessionsCache = cloneEmbySessions(sessions)
 	a.embySessionsUntil = time.Now().Add(embySessionsCacheTTL)
-	return cloneEmbySessions(sessions), nil
+	return a.mergeReportedMediaSessions(cloneEmbySessions(sessions)), nil
+}
+
+// A successful client start/progress event is evidence even when Emby drops its
+// NowPlayingItem during a direct transfer. No signed URL or download GET enters here.
+func (a *App) mergeReportedMediaSessions(sessions []map[string]any) []map[string]any {
+	now := time.Now().Unix()
+	for _, live := range a.store().LiveMediaPlayback(0, now) {
+		u, ok := a.store().User(live.UID)
+		if !ok || u.EmbyID == "" || mediaDeviceRevoked(u, live.Device) {
+			continue
+		}
+		index := -1
+		for i, s := range sessions {
+			if asString(s["UserId"]) == u.EmbyID && asString(s["DeviceId"]) == live.Device {
+				index = i
+				break
+			}
+		}
+		item := map[string]any{"Id": live.Item, "Type": live.Kind}
+		if index >= 0 {
+			if original, ok := sessions[index]["NowPlayingItem"].(map[string]any); ok && asString(original["Id"]) == live.Item {
+				for k, v := range original {
+					item[k] = v
+				}
+			}
+		}
+		row := map[string]any{"Id": "reported-" + live.Device, "UserId": u.EmbyID, "UserName": u.EmbyUsername, "DeviceId": live.Device, "LastPlaybackCheckIn": time.Unix(live.At, 0).UTC().Format(time.RFC3339), "LastActivityDate": time.Unix(live.At, 0).UTC().Format(time.RFC3339), "NowPlayingItem": item, "PlayState": map[string]any{"IsPaused": live.Paused, "PositionTicks": live.Position * 10000000}, "JianweiReportConfirmed": true}
+		if index >= 0 {
+			for k, v := range sessions[index] {
+				if _, exists := row[k]; !exists {
+					row[k] = v
+				}
+			}
+		}
+		for _, d := range u.MediaDevices {
+			if d.ID == live.Device {
+				row["DeviceName"] = d.Name
+				row["Client"] = d.Client
+				row["ApplicationVersion"] = d.ClientVersion
+				break
+			}
+		}
+		if index < 0 {
+			sessions = append(sessions, row)
+		} else {
+			sessions[index] = row
+		}
+	}
+	return sessions
 }
 
 func (a *App) invalidateEmbySessionsSnapshot() {

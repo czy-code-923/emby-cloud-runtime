@@ -389,9 +389,11 @@ func (a *App) handleMemberDeviceRegistry(w http.ResponseWriter, r *http.Request,
 			_, watching := embySessionNowPlaying(session)
 			state, _ := session["PlayState"].(map[string]any)
 			paused, _ := state["IsPaused"].(bool)
-			if watching && !paused {
-				playing++
-				online = append(online, map[string]any{"device_id": device, "name": asString(session["DeviceName"]), "client": asString(session["Client"]), "client_version": asString(session["ApplicationVersion"]), "playing": true})
+			if watching {
+				if !paused {
+					playing++
+				}
+				online = append(online, map[string]any{"device_id": device, "name": asString(session["DeviceName"]), "client": asString(session["Client"]), "client_version": asString(session["ApplicationVersion"]), "playing": !paused, "paused": paused, "observed_at": asString(session["LastPlaybackCheckIn"])})
 			}
 		}
 	}
@@ -502,7 +504,9 @@ func memberSessionFresh(session map[string]any, now time.Time) bool {
 	for _, key := range []string{"LastPlaybackCheckIn", "LastActivityDate"} {
 		if raw := asString(session[key]); raw != "" {
 			at, err := time.Parse(time.RFC3339Nano, raw)
-			return err == nil && now.Sub(at) >= -time.Minute && now.Sub(at) <= 90*time.Second
+			if err == nil && now.Sub(at) >= -time.Minute && now.Sub(at) <= 90*time.Second {
+				return true
+			}
 		}
 	}
 	return false

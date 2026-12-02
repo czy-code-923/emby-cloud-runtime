@@ -661,6 +661,8 @@ export interface LoginDevice {
 // EmbyAuditDevice 是一台 Emby 设备的审查信息。ip 已在后端解析掉端口；在线设备来自
 // 实时会话，离线设备由后端用历史登录记录回填（此时 ip_approx=true，表示推断值）。
 export interface EmbyAuditDevice {
+  playing?: boolean;
+  paused?: boolean;
   device_id: string;
   device_name: string;
   app_name: string;
