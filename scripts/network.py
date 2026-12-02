@@ -305,7 +305,9 @@ class Network:
 
     @staticmethod
     def render_ingress(sites):
-        config="{\n admin 127.0.0.1:20191\n auto_https off\n}\nimport /etc/letsencrypt/companions/*.caddy\n"
+        # Trust only Cloudflare's published edge ranges, never arbitrary forwarded headers.
+        cloudflare='173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32'
+        config='{\n admin 127.0.0.1:20191\n auto_https off\n servers {\n  trusted_proxies static '+cloudflare+'\n  trusted_proxies_strict\n  client_ip_headers CF-Connecting-IP\n }\n}\nimport /etc/letsencrypt/companions/*.caddy\n'
         for profile,site in sites.items():
             if not site:continue
             domain=validate_domain(site['domain'])
@@ -324,14 +326,14 @@ class Network:
    header_up X-JW-Host {http.request.host}
    header_up X-JW-URI {http.request.uri}
    header_up X-JW-Method {http.request.method}
-   header_up X-JW-Client-IP {http.request.remote.host}
+   header_up X-JW-Client-IP {client_ip}
   }
   @client_login path /Users/AuthenticateByName /emby/Users/AuthenticateByName
   handle @client_login {
    rewrite * /api/v2/internal/emby-login
    reverse_proxy 127.0.0.1:13000 {
     header_up X-JW-Gateway {$BOT_INTERNAL_SECRET}
-    header_up X-JW-Client-IP {http.request.remote.host}
+    header_up X-JW-Client-IP {client_ip}
    }
   }
   handle {
@@ -342,7 +344,7 @@ class Network:
     header_up X-JW-URI {http.request.orig_uri}
     header_up X-JW-Method {http.request.orig_method}
     header_up X-JW-Host {http.request.host}
-    header_up X-JW-Client-IP {http.request.remote.host}
+    header_up X-JW-Client-IP {client_ip}
    }
   }
  }

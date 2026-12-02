@@ -91,7 +91,7 @@ func miniMediaOperationAllowed(method, path string) bool {
 	case "jobs":
 		return len(parts) == 2 || len(parts) == 4 && (parts[3] == "attention" || parts[3] == "resolve" || parts[3] == "execute" || parts[3] == "attach" || parts[3] == "cancel" || parts[3] == "retry" || parts[3] == "archive" || parts[3] == "restore")
 	case "requests":
-		return len(parts) == 4 && parts[3] == "execute"
+		return len(parts) == 4 && (parts[3] == "execute" || parts[3] == "archive" || parts[3] == "restore")
 	case "resources":
 		if len(parts) == 3 && (parts[2] == "bulk-organize" || parts[2] == "scan") {
 			return true

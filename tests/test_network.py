@@ -63,6 +63,10 @@ class NetworkTest(unittest.TestCase):
   self.assertIn('forward_auth',config)
   self.assertIn('header_up X-JW-Host {http.request.host}',config)
   self.assertIn('Private administration entrance required',config)
+  self.assertIn('trusted_proxies static 173.245.48.0/20',config)
+  self.assertIn('client_ip_headers CF-Connecting-IP',config)
+  self.assertIn('header_up X-JW-Client-IP {client_ip}',config)
+  self.assertNotIn('trusted_proxies static private_ranges',config)
   self.assertNotIn('/api/v2/commerce/*',config)
 
  def certificate_fixture(self,domain):

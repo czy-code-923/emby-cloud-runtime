@@ -89,6 +89,7 @@ func TestMiniMediaManagerAllowsDailyActionsOnly(t *testing.T) {
 		{"GET", "/api/jobs", true}, {"GET", "/api/search/poster/abc.jpg", true},
 		{"POST", "/api/jobs/job/attach", true}, {"POST", "/api/feeds/entries/entry/execute", true},
 		{"POST", "/api/metadata/rescrape", true}, {"PUT", "/api/subscriptions/subscription", true},
+		{"POST", "/api/requests/request/archive", true}, {"POST", "/api/requests/request/restore", true},
 		{"GET", "/api/security", false}, {"PUT", "/api/security/account", false},
 		{"GET", "/api/system", false}, {"PUT", "/api/connectors/id", false},
 		{"POST", "/api/system/action", false}, {"DELETE", "/api/jobs/id", false},
