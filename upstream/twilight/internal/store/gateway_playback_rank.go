@@ -125,7 +125,7 @@ const gatewayPlaybackProjection = `(SELECT uid,item_id,title,series_name,media_t
  WHERE played_at < COALESCE((SELECT NULLIF(NULLIF(state->>'gateway_ranking_since','')::bigint,0) FROM twilight_state WHERE id=1),9223372036854775807)
  UNION ALL
  SELECT r.uid,r.item_id,COALESCE(r.title,''),COALESCE(r.series_name,''),COALESCE(r.media_type,''),COALESCE(r.index_number,0),r.duration,r.played_at,r.source
- FROM twilight_state t CROSS JOIN LATERAL jsonb_to_recordset(COALESCE(t.state->'playback_records','[]'::jsonb))
+ FROM twilight_state t CROSS JOIN LATERAL jsonb_to_recordset(COALESCE(NULLIF(t.state->'playback_records','null'::jsonb),'[]'::jsonb))
  AS r(uid bigint,item_id text,title text,series_name text,media_type text,index_number integer,duration bigint,played_at bigint,source text)
  WHERE t.id=1 AND r.source='gateway_report') AS effective_playback_records`
 
