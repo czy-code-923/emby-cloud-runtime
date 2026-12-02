@@ -21,7 +21,8 @@ var memberPromotionMu sync.Mutex
 func (a *App) syncMemberPromotion(ctx context.Context, user store.User, example bool) error {
 	return a.syncMemberPromotionAt(ctx, user, example, -1)
 }
-func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, example bool, index int) error {
+func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, example bool, index int, restart ...bool) error {
+	fresh := len(restart) > 0 && restart[0]
 	if user.TelegramID <= 0 || !a.telegramAvailable() {
 		return nil
 	}
@@ -75,7 +76,7 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 	}
 	digest := sha256.Sum256([]byte(text + "\x00" + target + "\x00" + image + fmt.Sprint(index, len(cards))))
 	hash := fmt.Sprintf("%x", digest)
-	if old > 0 && u.TelegramPromotionHash == hash {
+	if old > 0 && u.TelegramPromotionHash == hash && !fresh {
 		return nil
 	}
 	caption := "<b>推广 · 管理员推荐</b>\n\n" + html.EscapeString(truncateString(text, 400))
@@ -90,7 +91,7 @@ func (a *App) syncMemberPromotionAt(ctx context.Context, user store.User, exampl
 		rows = append(rows, []map[string]any{{"text": "‹ 上一条", "callback_data": fmt.Sprintf("jwp:%d", (index+len(cards)-1)%len(cards))}, {"text": fmt.Sprintf("%d / %d", index+1, len(cards)), "callback_data": fmt.Sprintf("jwp:%d", index)}, {"text": "下一条 ›", "callback_data": fmt.Sprintf("jwp:%d", (index+1)%len(cards))}})
 	}
 	// Edit the same pinned card so rotation does not fill the user's history.
-	if old > 0 && !example {
+	if old > 0 && !example && !fresh {
 		edit := map[string]any{"chat_id": u.TelegramID, "message_id": old, "reply_markup": map[string]any{"inline_keyboard": rows}}
 		method := "editMessageText"
 		if image != "" {

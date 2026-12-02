@@ -340,6 +340,15 @@ func (a *App) handleTelegramUpdate(ctx context.Context, update *telegramUpdate) 
 			return
 		}
 		if command == "/start" {
+			// Clearing private history does not notify bots. A fresh owned card on
+			// explicit startup restores the image, link and pin even when the old
+			// message remains accessible to the bot but was removed for this viewer.
+			if !message.From.IsBot && chatID == fromID && a.allowRate(ctx, rateKey("promotion-restart:", fromID), 6, time.Minute) {
+				if user, found := a.store().FindUserByTelegramID(fromID); found && user.Active {
+					_ = a.syncMemberPromotionAt(ctx, user, false, -1, true)
+				}
+			}
+
 			if len(args) == 1 && strings.HasPrefix(args[0], "redeem_") {
 				if !message.From.IsBot && chatID == fromID {
 					a.telegramRedeemLink(ctx, cmdCtx, strings.TrimPrefix(args[0], "redeem_"))

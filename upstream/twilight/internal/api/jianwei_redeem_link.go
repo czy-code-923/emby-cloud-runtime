@@ -42,6 +42,7 @@ func (a *App) telegramRedeemLink(ctx context.Context, c telegramCommandCtx, code
 		_ = a.telegramSendMessage(ctx, c.ChatID, "账户已停用，请联系管理员。")
 		return
 	}
+	_ = a.syncMemberPromotion(ctx, u, false)
 	lookup := code
 	if strings.HasPrefix(strings.ToUpper(code), "JW-P-") {
 		if digest, err := a.shopDigest("code", strings.ToUpper(code)); err == nil {
@@ -49,7 +50,7 @@ func (a *App) telegramRedeemLink(ctx context.Context, c telegramCommandCtx, code
 		}
 	}
 	if u.EmbyID != "" {
-		if rc, ok := a.store().RegCode(lookup); ok && rc.ServiceID=="" && (rc.Type == 1 || rc.Type == 3) {
+		if rc, ok := a.store().RegCode(lookup); ok && rc.ServiceID == "" && (rc.Type == 1 || rc.Type == 3) {
 			_ = a.telegramSendMessage(ctx, c.ChatID, "你已经注册 Emby，账号："+u.EmbyUsername+"。此链接为开通资格，无需重复注册；续期请使用续期码。\n/panel 返回用户面板。")
 			return
 		}
