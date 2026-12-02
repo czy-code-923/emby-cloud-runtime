@@ -40,9 +40,6 @@ func (a *App) handlePublicImageUpload(w http.ResponseWriter, r *http.Request, pr
 		return
 	}
 	origin := shopSiteOrigin(a.cfg().CommerceStoreURL)
-	if promotion {
-		origin = shopSiteOrigin(a.jianweiMiniURL())
-	}
 	if origin == "" {
 		fail(w, 409, "请先配置商店HTTPS域名")
 		return
