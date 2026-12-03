@@ -545,6 +545,7 @@ export interface MediaRequestData {
 }
 
 export interface MediaRequest {
+  status_text?: string;
   tracking?:{stage:string;progress:number;events:{stage:string;progress:number;note:string;at:number}[]};
   id: number;
   revision: number;

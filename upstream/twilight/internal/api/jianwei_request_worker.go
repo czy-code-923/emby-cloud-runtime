@@ -203,7 +203,7 @@ func (a *App) handleMediaWorkerInfo(w http.ResponseWriter, r *http.Request, _ Pa
 		return
 	}
 	key := current(r).APIKey
-	ok(w, "OK", map[string]any{"id": key.ID, "expires_at": key.ExpiredAt, "permissions": key.Permissions, "renewal_requires_password": true, "request_limits": map[string]any{"user_active": a.cfg().MaxConcurrentRequestsPerUser, "user_daily": a.cfg().MediaRequestDailyLimit, "global_active": a.cfg().MaxConcurrentRequestsGlobal}})
+	ok(w, "OK", map[string]any{"id": key.ID, "expires_at": key.ExpiredAt, "permissions": key.Permissions, "renewal_requires_password": true, "request_stages": []string{"waiting", "searching", "downloading", "importing", "completed", "failed", "cancelled"}, "request_limits": map[string]any{"user_active": a.cfg().MaxConcurrentRequestsPerUser, "user_daily": a.cfg().MediaRequestDailyLimit, "global_active": a.cfg().MaxConcurrentRequestsGlobal}})
 }
 
 // Renewal is an explicit administrator operation. A stolen worker token alone
@@ -241,7 +241,7 @@ func (a *App) runMediaRequestNotices(ctx context.Context) {
 		if err != nil || !found {
 			return
 		}
-		message := fmt.Sprintf("见微 · 求片更新\n\n%s\n状态：%s", request.Title, store.MediaRequestStatusText(request.Status))
+		message := fmt.Sprintf("见微 · 求片更新\n\n%s\n状态：%s", request.Title, store.MediaRequestExecutionText(request))
 		if request.AdminNote != "" {
 			message += "\n" + truncateString(request.AdminNote, 250)
 		}

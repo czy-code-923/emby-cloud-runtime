@@ -4051,6 +4051,8 @@
     "requestFlow": "Approval precedes worker search, download and import. Requests remain queued until a download worker is connected.",
     "searchMetadata": "Search movie and anime metadata",
     "manualTitle": "No match? Enter a title for administrator review.",
+    "stageWaiting": "Awaiting assignment",
+    "stageCancelled": "Cancelled",
     "stageQueued": "Waiting for worker",
     "stageSearching": "Searching resources",
     "stageImporting": "Importing library",

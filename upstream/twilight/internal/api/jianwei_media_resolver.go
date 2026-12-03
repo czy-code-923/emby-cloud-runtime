@@ -72,6 +72,10 @@ func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.
 		fail(w, http.StatusTooManyRequests, "健康网盘的播放槽位已满，请稍后重试")
 		return true
 	}
+	if managed && resp.StatusCode == http.StatusFailedDependency {
+		fail(w, http.StatusFailedDependency, "网盘拒绝此资源的原文件直链权限，请检查会员、授权或可用副本；未使用VPS视频代理")
+		return true
+	}
 	if resp.StatusCode != 200 {
 		return unavailable()
 	}

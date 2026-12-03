@@ -465,7 +465,11 @@ func (a *App) telegramMemberCommand(ctx context.Context, c telegramCommandCtx) {
 					if items, ok := d["items"].([]any); ok {
 						for _, v := range items {
 							if item, ok := v.(map[string]any); ok {
-								message += "• " + asString(item["title"]) + " · " + store.MediaRequestStatusText(asString(item["status"])) + "\n"
+								label := asString(item["status_text"])
+								if label == "" {
+									label = store.MediaRequestStatusText(asString(item["status"]))
+								}
+								message += "• " + asString(item["title"]) + " · " + label + "\n"
 								if note := asString(item["admin_note"]); note != "" {
 									message += "  管理员：" + truncateString(note, 150) + "\n"
 								}

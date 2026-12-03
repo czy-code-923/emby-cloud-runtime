@@ -1,4 +1,4 @@
-FROM golang:1.26.8-bookworm AS build
+FROM golang:1.26.11-bookworm AS build
 WORKDIR /src
 COPY upstream/twilight/go.mod upstream/twilight/go.sum ./
 RUN go mod download && go mod verify

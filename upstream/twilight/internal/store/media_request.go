@@ -170,6 +170,18 @@ func MediaRequestStatusText(status string) string {
 	}
 }
 
+// Execution labels keep waiting and deliberate cancellation distinct from failure.
+// The existing terminal status remains compatible with old clients and quotas.
+func MediaRequestExecutionText(request MediaRequest) string {
+	if request.Status == MediaRequestStatusAccepted && (request.Tracking.Stage == "waiting" || request.Tracking.Stage == "searching" && request.Tracking.Progress == 0 && strings.Contains(request.AdminNote, "等待管理员")) {
+		return "等待操作（尚未下载）"
+	}
+	if request.Status == MediaRequestStatusFailed && (request.Tracking.Stage == "cancelled" || strings.HasPrefix(request.AdminNote, "管理员已取消执行")) {
+		return "已取消执行"
+	}
+	return MediaRequestStatusText(request.Status)
+}
+
 func IsActiveMediaRequestStatus(status string) bool {
 	switch NormalizeMediaRequestStatus(status) {
 	case MediaRequestStatusUnhandled, MediaRequestStatusAccepted, MediaRequestStatusDownloading:

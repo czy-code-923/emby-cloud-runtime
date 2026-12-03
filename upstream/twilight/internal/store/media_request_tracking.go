@@ -54,6 +54,8 @@ func MediaRequestWorkerStage(stage string) (string, int) {
 		return MediaRequestStatusAccepted, 1
 	case "searching":
 		return MediaRequestStatusAccepted, 2
+	case "waiting":
+		return MediaRequestStatusAccepted, 2
 	case "downloading":
 		return MediaRequestStatusDownloading, 3
 	case "importing":
@@ -61,6 +63,8 @@ func MediaRequestWorkerStage(stage string) (string, int) {
 	case "completed":
 		return MediaRequestStatusCompleted, 5
 	case "failed":
+		return MediaRequestStatusFailed, 6
+	case "cancelled":
 		return MediaRequestStatusFailed, 6
 	}
 	return "", 0
@@ -71,7 +75,7 @@ func MediaRequestWorkerStage(stage string) (string, int) {
 // move a request backwards or bypass an administrator's rejection.
 func (s *Store) UpdateMediaRequestFromWorker(key string, update MediaRequestWorkerUpdate, expected int64) (MediaRequest, error) {
 	status, rank := MediaRequestWorkerStage(update.Stage)
-	if strings.TrimSpace(key) == "" || status == "" || update.Sequence < 1 || len(update.JobID) < 1 || len(update.JobID) > 100 || len(update.EventID) < 8 || len(update.EventID) > 100 || len(update.Note) > 3000 || update.Progress < 0 || update.Progress > 100 || expected < 0 || len(update.MediaItemID) > 100 {
+	if strings.TrimSpace(key) == "" || status == "" || update.Stage == "waiting" && update.Progress != 0 || update.Sequence < 1 || len(update.JobID) < 1 || len(update.JobID) > 100 || len(update.EventID) < 8 || len(update.EventID) > 100 || len(update.Note) > 3000 || update.Progress < 0 || update.Progress > 100 || expected < 0 || len(update.MediaItemID) > 100 {
 		return MediaRequest{}, ErrInvalid
 	}
 	digest := MediaRequestWorkerDigest(update)
@@ -101,7 +105,7 @@ func (s *Store) UpdateMediaRequestFromWorker(key string, update MediaRequestWork
 			return ErrConflict
 		}
 		_, previousRank := MediaRequestWorkerStage(old.Stage)
-		if rank < previousRank || (old.Stage == update.Stage && update.Progress < old.Progress) {
+		if rank < previousRank || (old.Stage == update.Stage && update.Progress < old.Progress) || update.Stage == "waiting" && old.Progress > 0 {
 			return ErrConflict
 		}
 		applyMediaRequestStatusUpdate(&r, status, update.Note, true)

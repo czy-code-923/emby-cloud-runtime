@@ -1047,6 +1047,8 @@
     "requestFlow": "先审核，再由工作器搜索、下载与入库。尚未接入下载执行器时，会保持等待状态。",
     "searchMetadata": "搜索影视与动画资料",
     "manualTitle": "找不到条目时可直接填写片名，由管理员审核。",
+    "stageWaiting": "等待操作",
+    "stageCancelled": "已取消执行",
     "stageQueued": "等待工作器",
     "stageSearching": "搜索资源",
     "stageImporting": "整理入库",

@@ -452,7 +452,7 @@ func mediaRequestUserDTO(req store.MediaRequest) map[string]any {
 		"media_id":       req.MediaID,
 		"source":         req.Source,
 		"status":         status,
-		"status_text":    store.MediaRequestStatusText(status),
+		"status_text":    store.MediaRequestExecutionText(req),
 		"timestamp":      req.CreatedAt,
 		"updated_at":     req.UpdatedAt,
 		"title":          req.Title,
