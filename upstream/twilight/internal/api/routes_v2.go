@@ -7,7 +7,8 @@ import "net/http"
 // clients and the NEXT_PUBLIC_USE_V1_COMPAT rollback; the WebUI must prefer
 // this collection as it grows.
 func (a *App) registerV2Routes() {
-	a.registerAccountLifecycleRoutes()
+	a.add(http.MethodGet, "/api/v2/admin/account-bans", AuthAdmin, a.handleAdminAccountBans)
+	a.add(http.MethodPost, "/api/v2/admin/account-bans/:uid/remove", AuthAdmin, a.handleRemoveAccountBan)
 	a.registerMediaManagerRoutes()
 	a.add(http.MethodGet, "/api/v2/admin/member-services", AuthAdmin, a.handleAdminServices)
 	a.add(http.MethodPost, "/api/v2/admin/users/batch/identities", AuthAdmin, a.handleBatchServiceIdentities)
