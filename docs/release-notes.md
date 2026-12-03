@@ -1,3 +1,8 @@
+# v0.20.20
+
+- Add bounded automation controls to the administrator Mini App bridge while retaining private security settings.
+- Verify batch recycle-bin cleanup authorization and preserve existing media security boundaries.
+
 # v0.20.19 · Mini App 媒体批量操作管理桥
 
 - 管理员 Mini App 开放任务/追新有界批量动作、资源自动识别入库及辅助资料匹配；复用媒体管家统一界面。

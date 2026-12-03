@@ -6,6 +6,12 @@ import (
 )
 
 func TestJianweiMiniMediaAutomationAllowed(t *testing.T) {
+	if !miniMediaOperationAllowed(http.MethodPut, "/api/automation") || !miniMediaOperationAllowed(http.MethodGet, "/api/automation") {
+		t.Fatal("bounded automation controls denied")
+	}
+	if miniMediaOperationAllowed(http.MethodPut, "/api/automation/secret") {
+		t.Fatal("unregistered automation setting exposed")
+	}
 	for _, path := range []string{"/api/batch/jobs", "/api/batch/subscriptions", "/api/resources/auto-organize", "/api/search/resolve", "/api/subscriptions/fixture/archive", "/api/subscriptions/fixture/restore"} {
 		if !miniMediaOperationAllowed(http.MethodPost, path) {
 			t.Fatalf("authorized workflow action denied: %s", path)

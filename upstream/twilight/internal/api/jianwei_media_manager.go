@@ -70,7 +70,7 @@ func miniMediaOperationAllowed(method, path string) bool {
 	section := parts[1]
 	if method == http.MethodGet {
 		switch section {
-		case "overview", "jobs", "requests", "resources", "subscriptions", "feeds", "operations", "connectors", "search", "libraries", "sources":
+		case "overview", "jobs", "requests", "resources", "subscriptions", "feeds", "operations", "connectors", "search", "libraries", "sources", "automation":
 			return true
 		case "sync":
 			return len(parts) == 3 && parts[2] == "status"
@@ -80,6 +80,9 @@ func miniMediaOperationAllowed(method, path string) bool {
 		return false
 	}
 	if method == http.MethodPut {
+		if section == "automation" && len(parts) == 2 {
+			return true
+		}
 		return (section == "subscriptions" || section == "feeds") && len(parts) == 3
 	}
 	if method != http.MethodPost {
