@@ -116,10 +116,6 @@ func (a *App) runSchedulerJob(r *http.Request, jobID string) (map[string]any, []
 		cfg := *a.cfg()
 		autoRenewalActive := signinAutoRenewalEnabled(cfg)
 		users := a.store().ListUsers()
-		invitedUIDs := map[int64]bool{}
-		for _, rel := range a.store().InviteRelations() {
-			invitedUIDs[rel.ChildUID] = true
-		}
 		for _, u := range users {
 			if r.Context().Err() != nil {
 				break // Keep the audit entries for users already processed.
@@ -193,37 +189,10 @@ func (a *App) runSchedulerJob(r *http.Request, jobID string) (map[string]any, []
 					}
 					u = latest
 				}
-				// For invited users (have invite relation), only disable Emby access
-				// but keep the account active so they can still log in and renew
-				isInvited := invitedUIDs[u.UID]
-				if isInvited {
-					// Only disable Emby, keep account active so the user
-					// can re-login (or the inviter can renew on their behalf)
-					disableEmbyWithRetry(u)
-					sideCtx, sideCancel := schedulerSideEffectContext(r.Context())
-					// 即便保留 Active=true 让用户能重新登录续期，已经过期的
-					// 时刻必须立刻让现有会话失效——否则 stale cookie 在
-					// SessionTTL 内仍能访问受保护接口（包括非续期接口），
-					// 与 authenticateAPIKey 的 `!u.Active` / 过期兜底语义
-					// 不一致。续期成功后用户重新登录即可拿新 session。
-					a.sessions().DeleteUser(sideCtx, u.UID)
-					sideCancel()
-					disabled++
-					disabledUIDs = appendLimitedUID(disabledUIDs, u.UID)
-				} else {
-					// Non-invited users: disable the whole account
-					updated, err := a.store().SetUserActiveAtomic(u.UID, false)
-					if err == nil {
-						disableEmbyWithRetry(updated)
-						sideCtx, sideCancel := schedulerSideEffectContext(r.Context())
-						// 立即清除该用户的所有会话。否则 stale
-						// token 仍可访问受保护接口直到 SessionTTL 自然到期。
-						a.sessions().DeleteUser(sideCtx, updated.UID)
-						disabled++
-						disabledUIDs = appendLimitedUID(disabledUIDs, updated.UID)
-						sideCancel()
-					}
-				}
+				// Expiry revokes media access, not the ability to renew or register.
+				disableEmbyWithRetry(u)
+				disabled++
+				disabledUIDs = appendLimitedUID(disabledUIDs, u.UID)
 			}
 		}
 		if autoRenewed > 0 {

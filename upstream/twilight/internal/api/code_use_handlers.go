@@ -112,7 +112,7 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 	if grantsEmby && a.requireMemberTelegramEligibility(w, r, p.User) {
 		return
 	}
-	if grantsEmby && p.User.EmbyID == "" && !p.User.PendingEmby && a.userHasEmbyGrantHistory(p.User) {
+	if grantsEmby && p.User.EmbyID == "" && (!p.User.PendingEmby || registrationReentryKeepsEntitlement(p.User)) && a.userHasEmbyGrantHistory(p.User) {
 		failWithCode(w, http.StatusBadRequest, ErrCodeRegistrationGrantAlreadyUsed, "当前账号已经使用过 Emby 注册资格，不能重复使用注册码或邀请码")
 		return
 	}
@@ -205,7 +205,7 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 		if grantsEmby && u.EmbyID != "" {
 			return store.ErrConflict
 		}
-		if grantsEmby && u.EmbyID == "" && u.EmbyGrantLocked && !u.PendingEmby {
+		if grantsEmby && u.EmbyID == "" && u.EmbyGrantLocked && (!u.PendingEmby || registrationReentryKeepsEntitlement(*u)) {
 			return store.ErrGrantLocked
 		}
 		// 锁内复核 Emby 名额（锁外预检与消费之间有 TOCTOU，无限次码尤甚）。

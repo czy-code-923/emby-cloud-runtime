@@ -2006,6 +2006,10 @@ func requireAdminForUIDParam(w http.ResponseWriter, r *http.Request, params Para
 }
 
 func statusFromError(w http.ResponseWriter, err error) bool {
+	if errors.Is(err, store.ErrPermanentUserBan) {
+		failWithCode(w, http.StatusForbidden, ErrAccountDisabled, "该身份已被管理员永久禁用，请联系管理员解除后注册")
+		return true
+	}
 	if err == nil {
 		return false
 	}

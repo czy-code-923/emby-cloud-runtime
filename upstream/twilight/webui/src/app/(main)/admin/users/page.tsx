@@ -1,4 +1,5 @@
 "use client";
+import {AccountLifecycle} from "@/components/admin/account-lifecycle";
 import {BatchUserIdentities} from "@/components/admin/batch-user-identities";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -2276,6 +2277,7 @@ export default function AdminUsersPage() {
             <div className="flex-1 hidden sm:block" />
 
             <div className="flex flex-wrap items-center gap-1.5">
+              <AccountLifecycle/>
               <BatchUserIdentities selection={selectedBatchTarget()} count={selectedCount} onSaved={()=>{usersCacheRef.current.clear();void loadUsers()}}/>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

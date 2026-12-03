@@ -175,18 +175,19 @@ func (a *App) enforceTelegramMembershipWithOptions(ctx context.Context, opts tel
 			}
 			continue
 		}
-		if u.Active && len(missing) > 0 {
+		if u.Active && !u.MembershipRestricted && len(missing) > 0 {
 			toDisable = append(toDisable, membershipDisablePlan{user: u, missing: missing})
 			continue
 		}
 		entitled := !u.MainMembershipMissing && (u.ExpiredAt <= 0 || u.ExpiredAt > now || u.RetentionAccessUntil > now)
 		probe := u
 		probe.Active = true
+		probe.MembershipRestricted = false
 		entitled = entitled || a.store().HasServiceAccess(effectiveMember(probe), now)
-		if !u.Active && len(missing) == 0 && entitled {
+		if u.Active && u.MembershipRestricted && len(missing) == 0 && entitled {
 			// 只有「因退群被巡检停用」的账号才进入回群流程；管理员手动停权或其他原因
 			// 停用的账号即使人在群里也不处理，避免被自动放出来。
-			if u.DisabledReason != store.DisabledReasonTelegramMembership {
+			if !u.MembershipRestricted {
 				result["skipped_other_disabled"] = int(numeric(result["skipped_other_disabled"])) + 1
 				continue
 			}
@@ -250,7 +251,7 @@ func (a *App) enforceTelegramMembershipWithOptions(ctx context.Context, opts tel
 				logs = append(logs, fmt.Sprintf("Emby disable pending reconciliation uid=%d", updated.UID))
 			}
 		}
-		a.sessions().DeleteUser(sideCtx, updated.UID)
+		// Web sessions remain usable for account recovery and renewal.
 		result["disabled"] = int(numeric(result["disabled"])) + 1
 		sideCancel()
 		if len(disabledUsers) < auditUIDListLimit {
@@ -273,10 +274,10 @@ func (a *App) enforceTelegramMembershipWithOptions(ctx context.Context, opts tel
 		if autoEnableRejoined && !a.cfg().TelegramBanOnLeave {
 			// 在写锁内再确认一次停用原因：巡检期间管理员可能已手动改过状态。
 			updated, err := a.store().UpdateUser(u.UID, func(u *store.User) error {
-				if u.Active || u.DisabledReason != store.DisabledReasonTelegramMembership {
+				if !u.Active || !u.MembershipRestricted {
 					return errTelegramRejoinNoLongerEligible
 				}
-				u.Active = true
+				u.MembershipRestricted = false
 				return nil
 			})
 			if errors.Is(err, errTelegramRejoinNoLongerEligible) {

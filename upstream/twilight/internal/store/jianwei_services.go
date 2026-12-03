@@ -87,7 +87,7 @@ func (s *Store) ServiceGrants(uid int64) map[string]int64 {
 	return out
 }
 func ServiceAccess(u User, v MemberService, until, now int64) bool {
-	if !u.Active || u.EmbyID == "" || u.RebindingInProgress || u.EmbyDisabled && !u.EmbyAutoDisabled {
+	if !u.Active || u.MembershipRestricted || u.EmbyID == "" || u.RebindingInProgress || u.EmbyDisabled && !u.EmbyAutoDisabled {
 		return false
 	}
 	return FullMediaAccess(u, now) || v.Enabled && (until > now || until < 0)

@@ -665,7 +665,7 @@ func TestAPIKeyDisableAccountKillsSessions(t *testing.T) {
 // stale token 在 SessionTTL 内仍能访问受保护接口，与 R51-2 锁定的
 // "disable-account 必须立即踢 session" 语义不一致。non-invited 分支沿用
 // 原本就有的 sessions().DeleteUser，保留断言以防误把整段都拆掉。
-func TestCheckExpiredKillsInvitedUserSessions(t *testing.T) {
+func TestCheckExpiredPreservesWebSessionsAndRegistration(t *testing.T) {
 	app := newTestApp(t)
 	ctx := context.Background()
 
@@ -719,18 +719,18 @@ func TestCheckExpiredKillsInvitedUserSessions(t *testing.T) {
 	} else if !u.Active {
 		t.Fatalf("invited user Active should remain true (renewal path), got false")
 	}
-	if _, ok := app.sessions().Get(ctx, invitedToken); ok {
-		t.Fatalf("invited user session should be killed after expiry, but still alive")
+	if _, ok := app.sessions().Get(ctx, invitedToken); !ok {
+		t.Fatalf("invited user Web session must survive expiry")
 	}
 
 	// standalone: Active=false 且 session 也被踢（兜底确保原来逻辑没回退）
 	if u, ok := app.store().User(standalone.UID); !ok {
 		t.Fatalf("standalone user disappeared")
-	} else if u.Active {
-		t.Fatalf("standalone user Active should be false after check_expired")
+	} else if !u.Active {
+		t.Fatalf("standalone user Web Active must stay true after check_expired")
 	}
-	if _, ok := app.sessions().Get(ctx, standaloneToken); ok {
-		t.Fatalf("standalone user session should be killed after expiry, but still alive")
+	if _, ok := app.sessions().Get(ctx, standaloneToken); !ok {
+		t.Fatalf("standalone user Web session must survive expiry")
 	}
 }
 
@@ -1495,8 +1495,8 @@ func TestCheckExpiredAutoRenewsWithSigninPoints(t *testing.T) {
 		{noEmby, 100},
 	} {
 		latest, _ := app.store().User(tc.user.UID)
-		if latest.Active {
-			t.Fatalf("ineligible expired user %s was not disabled", latest.Username)
+		if !latest.Active || latest.EmbyID != "" && app.embyShouldEnableUser(latest) {
+			t.Fatalf("expired user %s must retain Web access without media access", latest.Username)
 		}
 		if points := app.store().Signin(tc.user.UID).Points; points != tc.wantPoints {
 			t.Fatalf("ineligible user %s points=%d want=%d", latest.Username, points, tc.wantPoints)
@@ -1536,7 +1536,7 @@ func TestCheckExpiredDoesNotAutoRenewWhenAdminPermissionIsOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	latest, _ := app.store().User(u.UID)
-	if latest.Active || app.store().Signin(u.UID).Points != 100 || int(numeric(summary["auto_renewed"])) != 0 {
+	if !latest.Active || app.embyShouldEnableUser(latest) || app.store().Signin(u.UID).Points != 100 || int(numeric(summary["auto_renewed"])) != 0 {
 		t.Fatalf("global-off user was auto-renewed: user=%#v points=%d summary=%v", latest, app.store().Signin(u.UID).Points, summary)
 	}
 }
@@ -2991,8 +2991,7 @@ func TestTelegramMembershipRejoinManualReviewAndAutoEnable(t *testing.T) {
 	}
 	// 只有因退群被巡检停用（DisabledReason=telegram_membership）的账号才会进入回群流程。
 	if _, err := app.store().UpdateUser(user.UID, func(u *store.User) error {
-		u.Active = false
-		u.DisabledReason = store.DisabledReasonTelegramMembership
+		u.MembershipRestricted = true
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -3017,7 +3016,7 @@ func TestTelegramMembershipRejoinManualReviewAndAutoEnable(t *testing.T) {
 	if int(numeric(summary["rejoined_pending_review"])) != 1 || int(numeric(summary["rejoin_candidates"])) != 1 {
 		t.Fatalf("manual review rejoin was not reported: %#v", summary)
 	}
-	if updated, _ := app.store().User(user.UID); updated.Active {
+	if updated, _ := app.store().User(user.UID); !updated.Active || !updated.MembershipRestricted {
 		t.Fatal("manual review mode should not auto-enable the web account")
 	}
 
@@ -3029,7 +3028,7 @@ func TestTelegramMembershipRejoinManualReviewAndAutoEnable(t *testing.T) {
 	if int(numeric(summary["rejoined_enabled"])) != 1 {
 		t.Fatalf("auto rejoin did not enable user: %#v", summary)
 	}
-	if updated, _ := app.store().User(user.UID); !updated.Active {
+	if updated, _ := app.store().User(user.UID); !updated.Active || updated.MembershipRestricted {
 		t.Fatal("auto rejoin did not enable the web account")
 	}
 }
@@ -6697,7 +6696,7 @@ func TestInviteParentCanDetachExpiredChildAndKeepWebAccountActive(t *testing.T) 
 		t.Fatal("remote Emby user was not deleted")
 	}
 	updated, ok := app.store().User(child.UID)
-	if !ok || !updated.Active || updated.EmbyID != "" || updated.EmbyUsername != "" || updated.PendingEmby {
+	if !ok || !updated.Active || updated.EmbyID != "" || updated.EmbyUsername != "" || !updated.PendingEmby || !updated.EmbyReenrollment {
 		t.Fatalf("child web account was not preserved while Emby was cleared: %#v", updated)
 	}
 }
@@ -8016,8 +8015,8 @@ func TestCheckExpiredSkipsAdminAndWhitelist(t *testing.T) {
 	}
 
 	// 普通用户：仍走原路径被禁。
-	if u, _ := app.store().User(normal.UID); u.Active {
-		t.Fatalf("non-admin expired user should be disabled, got Active=true")
+	if u, _ := app.store().User(normal.UID); !u.Active || u.EmbyID != "" && app.embyShouldEnableUser(u) {
+		t.Fatalf("expired user must retain Web but lose media access")
 	}
 
 	// admin / whitelist：必须保留 Active=true。

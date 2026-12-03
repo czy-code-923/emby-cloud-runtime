@@ -443,7 +443,7 @@ func (a *App) disableRemoteEmbyForWebState(ctx context.Context, u store.User) (b
 // embyShouldDisableForWebState：Web 停用、到期，或 Telegram 换绑尚未完成时，远端 Emby
 // 必须处于停用状态。
 func embyShouldDisableForWebState(u store.User) bool {
-	return !u.Active || embyAccessExpired(u) || u.RebindingInProgress
+	return !u.Active || u.MembershipRestricted || embyAccessExpired(u) || u.RebindingInProgress
 }
 
 func (a *App) embyDisableUserForUnbind(ctx context.Context, userID string) (bool, error) {
@@ -475,7 +475,7 @@ func (a *App) embyDisableUserForUnbind(ctx context.Context, userID string) (bool
 // embyShouldEnableUser 是所有“启用 Emby”路径的共同闸门。换绑未完成的账号一律不放开：
 // 管理员手动启用、签到自动续期、绑定/开通 Emby 都不能绕过“先完成 Telegram 绑定”。
 func (a *App) embyShouldEnableUser(u store.User) bool {
-	return u.Active && (!embyAccessExpired(u) || a.store().HasServiceAccess(effectiveMember(u), time.Now().Unix())) && !u.RebindingInProgress
+	return u.Active && !u.MembershipRestricted && (!embyAccessExpired(u) || a.store().HasServiceAccess(effectiveMember(u), time.Now().Unix())) && !u.RebindingInProgress
 }
 
 func embyAccessExpired(u store.User) bool {

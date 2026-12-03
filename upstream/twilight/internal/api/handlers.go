@@ -939,6 +939,10 @@ func (a *App) handleBindEmby(w http.ResponseWriter, r *http.Request, _ Params) {
 
 // inviteCap 为 inviteActivationExpiryCap 的结果（锁外预先计算），0 表示不封顶。
 func (a *App) consumePendingEmbyEntitlementOnBind(u *store.User, before store.User, inviteCap int64) {
+	if before.EmbyReenrollment {
+		u.ExpiredAt = before.ExpiredAt
+		return
+	}
 	if !before.PendingEmby {
 		return
 	}
@@ -973,6 +977,16 @@ func (a *App) consumePendingEmbyEntitlementOnBind(u *store.User, before store.Us
 
 func (a *App) handleRegisterEmby(w http.ResponseWriter, r *http.Request, params Params) {
 	p := current(r)
+	if p.User.EmbyReenrollment {
+		probe := p.User
+		probe.EmbyID = "reenrollment-check"
+		probe.EmbyDisabled = false
+		probe.EmbyAutoDisabled = false
+		if !a.embyShouldEnableUser(probe) {
+			fail(w, http.StatusConflict, "原媒体权益已到期或被限制，请先续期或使用新的有效注册码；删除账号不会赠送新时长")
+			return
+		}
+	}
 	if p.User.MainMembershipMissing && p.User.PendingEmby && !store.FullMediaAccess(p.User, time.Now().Unix()) {
 		valid := false
 		grants := a.store().ServiceGrants(p.User.UID)
@@ -1056,6 +1070,10 @@ func (a *App) handleRegisterEmby(w http.ResponseWriter, r *http.Request, params 
 		u.EmbyUsername = firstNonEmpty(asString(createdUser["Name"]), embyUsername)
 		u.PendingEmby = false
 		u.PendingEmbyDays = nil
+		if u.EmbyReenrollment {
+			// Recreate the native account with the original entitlement end.
+			return nil
+		}
 		if u.MainMembershipMissing && u.PendingServiceID != "" {
 			u.PendingServiceID = ""
 			return nil

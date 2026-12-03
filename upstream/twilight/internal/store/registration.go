@@ -15,6 +15,9 @@ func (s *Store) createRegistrationUserLocked(u User, regCode string, bind BindCo
 		}
 		u.TelegramID, u.TelegramUsername = bind.TelegramID, bind.TelegramUsername
 	}
+	if s.permanentlyBannedLocked(u) {
+		return User{}, RegCode{}, ErrPermanentUserBan
+	}
 	if s.telegramIDTakenLocked(u.TelegramID, 0) {
 		return User{}, RegCode{}, ErrConflict
 	}
@@ -48,6 +51,9 @@ func (s *Store) createRegistrationUserLocked(u User, regCode string, bind BindCo
 		if err := fn(&u, consumed, bind); err != nil {
 			return User{}, RegCode{}, err
 		}
+	}
+	if s.permanentlyBannedLocked(u) {
+		return User{}, RegCode{}, ErrPermanentUserBan
 	}
 	if s.embyIDTakenLocked(u.EmbyID, u.UID) || s.telegramIDTakenLocked(u.TelegramID, u.UID) || s.emailTakenLocked(u.Email, u.UID) || s.usernameExistsLocked(u.Username) {
 		return User{}, RegCode{}, ErrConflict

@@ -195,6 +195,9 @@ function emailCodeBody(proof?: EmailCodeProof): Record<string, string> {
 }
 
 class ApiClient {
+  async accountBans<T>() { return this.request<T>("/admin/account-bans",{}, {apiVersion:"v2",cacheRead:false,dedupe:false}); }
+  async removeAccountBan(uid:number,password:string) {return this.request(`/admin/account-bans/${uid}/remove`,{method:"POST",headers:{"X-Twilight-Client":"webui","X-Twilight-Intent":"remove-account-ban"},body:JSON.stringify({password})},{apiVersion:"v2"});}
+
   // 产品前端一律使用 /api/v2/*。版本选择在共享请求边界里统一处理
   // （见 api-request.ts 的 DEFAULT_API_VERSION），这里不再保留逐模块开关。
   private configSchemaCache: { until: number; promise: Promise<ApiResponse<ConfigSchema>> | null; value: ApiResponse<ConfigSchema> | null } = {

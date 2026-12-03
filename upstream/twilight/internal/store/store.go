@@ -121,6 +121,7 @@ type PostgresTargetStatus struct {
 }
 
 type State struct {
+	PermanentUserBans       map[string]PermanentUserBan            `json:"permanent_user_bans,omitempty"`
 	Promotions              PromotionSettings                      `json:"promotions,omitempty"`
 	PromotionRetryAt        int64                                  `json:"promotion_retry_at,omitempty"`
 	PlaybackRoutes          PlaybackRouteState                     `json:"playback_routes,omitempty"`
@@ -267,9 +268,11 @@ type User struct {
 	// 目前只有群成员巡检写 DisabledReasonTelegramMembership；回群自动启用只处理
 	// 这个原因，绝不会把管理员手动停权的人重新放出来。Active 由其他路径改变时
 	// 由 normalizeUserStateMarkers 自动清空，避免旧原因残留。
-	DisabledReason      string `json:"disabled_reason,omitempty"`
-	RebindingInProgress bool   `json:"rebinding_in_progress"`
-	RebindingSince      int64  `json:"rebinding_since,omitempty"`
+	MembershipRestricted bool   `json:"membership_restricted,omitempty"`
+	EmbyReenrollment     bool   `json:"emby_reenrollment,omitempty"`
+	DisabledReason       string `json:"disabled_reason,omitempty"`
+	RebindingInProgress  bool   `json:"rebinding_in_progress"`
+	RebindingSince       int64  `json:"rebinding_since,omitempty"`
 	// RebindEmbySuspended 表示“这次 Telegram 换绑流程亲自禁用了远端 Emby”。换绑完成后
 	// 只恢复带这个标记的账号：换绑前就已被管理员单独封禁或因到期停用的 Emby，换绑
 	// 结束时不能被顺手解封。
@@ -295,6 +298,14 @@ func normalizeUserStateMarkers(old User, u *User) {
 	}
 	if old.EmbyID != "" && u.EmbyID == "" {
 		u.EmbyUnboundAt = time.Now().Unix()
+		u.EmbyDisabled = false
+		u.EmbyAutoDisabled = false
+		u.PendingEmby = true
+		u.PendingEmbyDays = nil
+		u.EmbyReenrollment = true
+	}
+	if u.EmbyID != "" || old.EmbyReenrollment && !sameOptionalInt(old.PendingEmbyDays, u.PendingEmbyDays) && u.PendingEmbyDays != nil {
+		u.EmbyReenrollment = false
 	}
 	switch {
 	case !u.PendingEmby:
@@ -846,6 +857,20 @@ func emptyState() State {
 }
 
 func (s *State) ensure() {
+	for uid, u := range s.Users {
+		if _, banned := s.PermanentUserBans[strconv.FormatInt(uid, 10)]; banned {
+			u.Active = false
+			u.DisabledReason = ""
+			s.Users[uid] = u
+			continue
+		}
+		if !u.Active && u.DisabledReason == DisabledReasonTelegramMembership {
+			u.Active = true
+			u.MembershipRestricted = true
+			u.DisabledReason = ""
+			s.Users[uid] = u
+		}
+	}
 	if s.NextUserID <= 0 {
 		s.NextUserID = 1
 	}
@@ -1978,6 +2003,9 @@ func (s *Store) CreateUser(u User) (User, error) {
 	err := s.mutateAndSaveLocked(func() error {
 		// 冲突重放时重置闭包外的结果变量，避免沿用上一轮的值或重复累加。
 		u, created = input, User{}
+		if s.permanentlyBannedLocked(u) {
+			return ErrPermanentUserBan
+		}
 		if s.usernameExistsLocked(u.Username) || s.emailTakenLocked(u.Email, 0) || s.telegramIDTakenLocked(u.TelegramID, 0) || s.embyIDTakenLocked(u.EmbyID, 0) {
 			return ErrConflict
 		}
@@ -2017,6 +2045,9 @@ func (s *Store) CreateInitialAdmin(u User) (User, error) {
 	err := s.mutateAndSaveLocked(func() error {
 		// 冲突重放时重置闭包外的结果变量，避免沿用上一轮的值或重复累加。
 		u, created = input, User{}
+		if s.permanentlyBannedLocked(u) {
+			return ErrPermanentUserBan
+		}
 		if len(s.state.Users) != 0 {
 			return ErrSetupUnavailable
 		}
@@ -2131,6 +2162,13 @@ func (s *Store) CreateUserWithRegCode(u User, regCode string, telegramID int64) 
 	err := s.mutateAndSaveLocked(func() error {
 		// 冲突重放时重置闭包外的结果变量，避免沿用上一轮的值或重复累加。
 		u, created, consumed = input, User{}, RegCode{}
+		probe := u
+		if telegramID > 0 {
+			probe.TelegramID = telegramID
+		}
+		if s.permanentlyBannedLocked(probe) {
+			return ErrPermanentUserBan
+		}
 		if s.usernameExistsLocked(u.Username) || s.emailTakenLocked(u.Email, 0) || s.telegramIDTakenLocked(u.TelegramID, 0) || s.telegramIDTakenLocked(telegramID, 0) || s.embyIDTakenLocked(u.EmbyID, 0) {
 			return ErrConflict
 		}
@@ -2223,6 +2261,14 @@ func normalizeTelegramUsername(username string) string {
 }
 
 func (s *Store) userIdentityConflictLocked(oldUser, newUser User, allowedUID int64) error {
+	if !oldUser.Active && newUser.Active {
+		if _, banned := s.state.PermanentUserBans[strconv.FormatInt(allowedUID, 10)]; banned {
+			return ErrPermanentUserBan
+		}
+	}
+	if s.permanentlyBannedLocked(newUser) {
+		return ErrPermanentUserBan
+	}
 	if normalizeUsernameKey(oldUser.Username) != normalizeUsernameKey(newUser.Username) && s.usernameTakenLocked(newUser.Username, allowedUID) {
 		return ErrConflict
 	}
@@ -2795,6 +2841,7 @@ func (s *Store) SetUserActiveAtomic(uid int64, active bool) (User, error) {
 			}
 		}
 		old := u
+		s.markPermanentUserBanLocked(u, active)
 		u.Active = active
 		normalizeUserStateMarkers(old, &u)
 		s.state.Users[uid] = u
@@ -2858,7 +2905,7 @@ func (s *Store) DisableUserForTelegramMembership(uid int64) (User, bool, string,
 			protectionReason = reason
 			return errTelegramMembershipRebindProtected
 		}
-		if !u.Active {
+		if !u.Active || u.MembershipRestricted {
 			return errTelegramMembershipNoChange
 		}
 		if u.Role == RoleAdmin {
@@ -2872,9 +2919,8 @@ func (s *Store) DisableUserForTelegramMembership(uid int64) (User, bool, string,
 				return ErrLastAdmin
 			}
 		}
-		u.Active = false
-		// 标记停用原因，回群自动启用只会处理带这个标记的账号。
-		u.DisabledReason = DisabledReasonTelegramMembership
+		u.MembershipRestricted = true
+		u.DisabledReason = ""
 		s.state.Users[uid] = u
 		updated = u
 		disabled = true

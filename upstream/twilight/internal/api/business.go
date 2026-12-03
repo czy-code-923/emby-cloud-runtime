@@ -997,20 +997,8 @@ func (a *App) recordViolation(ctx context.Context, user store.User, code, codeTy
 		zap.L().Warn("failed to record code violation", zap.Int64("uid", user.UID), zap.String("code_type", codeType), zap.Error(err))
 	}
 	switch action {
-	case "disable_user":
-		updated, err := a.store().UpdateUser(user.UID, func(u *store.User) error {
-			u.Active = false
-			return nil
-		})
-		if err != nil {
-			zap.L().Warn("failed to disable violating user", zap.Int64("uid", user.UID), zap.Error(err))
-		} else {
-			_, _ = a.disableRemoteEmbyForWebState(context.WithoutCancel(ctx), updated)
-			// 违规自动禁用：会话立即失效，避免 stale token 在 SessionTTL 到期前
-			// 仍可访问。
-			a.sessions().DeleteUser(context.WithoutCancel(ctx), user.UID)
-		}
-	case "disable_emby":
+
+	case "disable_user", "disable_emby":
 		if user.EmbyID != "" {
 			_ = a.embyApplyEnabledState(context.WithoutCancel(ctx), user.UID, user.EmbyID, false)
 		}

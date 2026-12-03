@@ -90,7 +90,7 @@ func miniMediaOperationAllowed(method, path string) bool {
 	}
 	switch section {
 	case "batch":
-		return len(parts) == 3 && (parts[2] == "jobs" || parts[2] == "subscriptions")
+		return len(parts) == 3 && (parts[2] == "jobs" || parts[2] == "subscriptions" || parts[2] == "operations")
 	case "search":
 		return len(parts) == 3 && (parts[2] == "resources" || parts[2] == "execute" || parts[2] == "resolve")
 	case "jobs":

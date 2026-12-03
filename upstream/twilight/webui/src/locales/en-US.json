@@ -4438,5 +4438,15 @@
     "windowWatch": "Current retention window",
     "recentWatch": "Verified viewing in last30days",
     "lastWatch": "Last watched"
-  }
+  },
+  "accountLifecycle": {
+  "title": "Account lifecycle and permanent bans",
+  "policy": "Expiry and group checks restrict media access while keeping Web login available. Deleted Web or Emby accounts may register again under current rules. Manual administrator Web bans survive account deletion.",
+  "view": "View permanently banned identities",
+  "remove": "Remove ban for a deleted account",
+  "password": "Current administrator password",
+  "empty": "No permanent bans",
+  "confirm": "Remove ban",
+  "hint": "Enable an existing account in the user list. For deleted accounts, remove its ban here. Code usage, payment records and registration limits still apply."
+}
 }
