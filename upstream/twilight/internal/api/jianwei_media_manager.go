@@ -86,21 +86,23 @@ func miniMediaOperationAllowed(method, path string) bool {
 		return false
 	}
 	switch section {
+	case "batch":
+		return len(parts) == 3 && (parts[2] == "jobs" || parts[2] == "subscriptions")
 	case "search":
-		return len(parts) == 3 && (parts[2] == "resources" || parts[2] == "execute")
+		return len(parts) == 3 && (parts[2] == "resources" || parts[2] == "execute" || parts[2] == "resolve")
 	case "jobs":
 		return len(parts) == 2 || len(parts) == 4 && (parts[3] == "attention" || parts[3] == "resolve" || parts[3] == "execute" || parts[3] == "attach" || parts[3] == "cancel" || parts[3] == "retry" || parts[3] == "archive" || parts[3] == "restore")
 	case "requests":
 		return len(parts) == 4 && (parts[3] == "execute" || parts[3] == "archive" || parts[3] == "restore")
 	case "resources":
-		if len(parts) == 3 && (parts[2] == "bulk-organize" || parts[2] == "scan") {
+		if len(parts) == 3 && (parts[2] == "bulk-organize" || parts[2] == "auto-organize" || parts[2] == "scan") {
 			return true
 		}
 		return len(parts) == 4 && (parts[3] == "organize" || parts[3] == "match")
 	case "metadata":
 		return len(parts) == 3 && parts[2] == "rescrape"
 	case "subscriptions":
-		return len(parts) == 4 && (parts[3] == "check" || parts[3] == "pause" || parts[3] == "resume")
+		return len(parts) == 4 && (parts[3] == "check" || parts[3] == "pause" || parts[3] == "resume" || parts[3] == "archive" || parts[3] == "restore")
 	case "sync":
 		return len(parts) == 3 && parts[2] == "pull"
 	case "feeds":

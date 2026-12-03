@@ -1,0 +1,25 @@
+package api
+
+import (
+	"net/http"
+	"testing"
+)
+
+func TestJianweiMiniMediaAutomationAllowed(t *testing.T) {
+	for _, path := range []string{"/api/batch/jobs", "/api/batch/subscriptions", "/api/resources/auto-organize", "/api/search/resolve", "/api/subscriptions/fixture/archive", "/api/subscriptions/fixture/restore"} {
+		if !miniMediaOperationAllowed(http.MethodPost, path) {
+			t.Fatalf("authorized workflow action denied: %s", path)
+		}
+	}
+	for _, path := range []string{"/api/settings", "/api/system/action", "/api/security/account", "/api/batch/system", "/api/sources/fixture"} {
+		if miniMediaOperationAllowed(http.MethodPost, path) {
+			t.Fatalf("private setting exposed: %s", path)
+		}
+	}
+	if !miniMediaOperationAllowed(http.MethodGet, "/api/search/providers") || !miniMediaOperationAllowed(http.MethodGet, "/api/resources/automation") {
+		t.Fatal("safe automation reads denied")
+	}
+	if miniMediaOperationAllowed(http.MethodGet, "/api/settings") {
+		t.Fatal("full settings must remain private")
+	}
+}
