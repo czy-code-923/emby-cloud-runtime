@@ -76,10 +76,19 @@ func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.
 		return unavailable()
 	}
 	var answer struct {
-		URL string `json:"url"`
+		URL    string `json:"url"`
+		Mode   string `json:"mode"`
+		Ticket string `json:"ticket"`
 	}
 	if json.NewDecoder(io.LimitReader(resp.Body, 16384)).Decode(&answer) != nil {
 		return unavailable()
+	}
+	if answer.Mode == "proxy" {
+		if len(answer.Ticket) < 30 || len(answer.Ticket) > 12000 {
+			return unavailable()
+		}
+		a.serveManagedStreamProxy(w, r, endpoint, answer.Ticket, uid, uri)
+		return true
 	}
 	target, e := url.Parse(answer.URL)
 	if e != nil || target.Scheme != "https" || target.Hostname() == "" || target.User != nil || companionSourcePath(answer.URL) {

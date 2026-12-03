@@ -55,7 +55,7 @@ func (a *App) applyMediaStreamLimit(ctx context.Context, u store.User) error {
 	}
 	// Preserve unrelated remote policies, including native administrator privileges.
 	policy["SimultaneousStreamLimit"] = streams
-	embyForceDirectPlay(policy)
+	a.embyApplyPlaybackPolicy(policy)
 	if err = a.applyServiceLibraryPolicy(ctx, effectiveMember(u), policy); err != nil {
 		return err
 	}

@@ -25,6 +25,8 @@ func (a *App) registerV2Routes() {
 	a.add(http.MethodGet, "/api/v2/admin/media-worker", AuthAdmin, a.handleAdminMediaWorker)
 	a.add(http.MethodPost, "/api/v2/admin/media-worker/key", AuthAdmin, a.handleAdminMediaWorkerKey)
 	a.add(http.MethodGet, "/api/v2/integrations/media-worker", AuthAPIKey, a.withAPIKeyPermission(apiKeyPermissionMediaSync, a.handleMediaWorkerInfo))
+	a.add(http.MethodGet, "/api/v2/integrations/media-playback-policy", AuthAPIKey, a.withAPIKeyPermission(apiKeyPermissionMediaSync, a.handleMediaPlaybackPolicy))
+	a.add(http.MethodPut, "/api/v2/integrations/media-playback-policy", AuthAPIKey, a.withAPIKeyPermission(apiKeyPermissionMediaSync, a.handleMediaPlaybackPolicy))
 	a.add(http.MethodPost, "/api/v2/integrations/media-worker/renew", AuthAPIKey, a.withAPIKeyPermission(apiKeyPermissionMediaSync, a.handleMediaWorkerRenew))
 	a.add(http.MethodGet, "/api/v2/integrations/media-requests", AuthAPIKey, a.withAPIKeyPermission(apiKeyPermissionMediaSync, a.handleMediaWorkerQueue))
 	a.add(http.MethodGet, "/api/v2/integrations/media-requests/:require_key", AuthAPIKey, a.withAPIKeyPermission(apiKeyPermissionMediaSync, a.handleMediaWorkerRequest))

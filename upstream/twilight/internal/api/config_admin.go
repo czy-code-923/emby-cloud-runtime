@@ -1178,6 +1178,12 @@ func configSectionDefs() []configSectionDef {
 			{Key: "signin_renewal_cost", Label: "续期消耗积分", Type: "int", Description: "每次积分续期需要消耗的积分数，必须大于 0"},
 			{Key: "signin_renewal_days", Label: "续期天数", Type: "int", Description: "每次积分续期增加的天数，必须大于 0"},
 		}},
+		{Key: "Playback", Title: "服务器播放能力", Description: "默认关闭。建议通过媒体管家网关页设置并同步Emby；代理与转码分别控制。", Category: "integration", Collapsed: true, Fields: []configFieldDef{
+			{Key: "video_transcoding", Label: "允许视频转码", Type: "bool"},
+			{Key: "audio_transcoding", Label: "允许音频转码", Type: "bool"},
+			{Key: "remux", Label: "允许remux重新封装", Type: "bool"},
+			{Key: "hardware_encoding", Label: "允许硬件编码（需可用硬件）", Type: "bool"},
+		}},
 		{Key: "DeviceLimit", Title: "设备限制", Description: "设备和并发播放限制\n推荐在「安全中心」页面维护", Category: "security", Collapsed: true, Fields: []configFieldDef{
 			{Key: "media_limits_enabled", Label: "启用 Emby 播放设备配额", Type: "bool", Description: "通过受控HTTPS播放入口按设备ID限制登记数量；并发流写入Emby原生策略。直接访问其他Emby入口不受设备网关保护。"},
 			{Key: "media_normal_devices", Label: "普通用户最大播放设备数", Type: "int", Description: "0表示不限，支持单用户覆盖；建议1至100"},
@@ -1374,6 +1380,7 @@ func configValues(cfg config.Config) map[string]map[string]any {
 			"streak_bonus_enabled": cfg.SigninStreakBonusEnabled, "streak_bonus_days": intsToAny(cfg.SigninStreakBonusDays), "streak_bonus_points": intsToAny(cfg.SigninStreakBonusPoints),
 			"reset_after_miss": cfg.SigninResetAfterMiss, "signin_renewal_enabled": cfg.SigninRenewalEnabled, "signin_auto_renewal_enabled": cfg.SigninAutoRenewalEnabled, "signin_renewal_cost": cfg.SigninRenewalCost, "signin_renewal_days": cfg.SigninRenewalDays,
 		},
+		"Playback":    {"video_transcoding": cfg.MediaVideoTranscoding, "audio_transcoding": cfg.MediaAudioTranscoding, "remux": cfg.MediaPlaybackRemux, "hardware_encoding": cfg.MediaHardwareEncoding},
 		"DeviceLimit": {"media_limits_enabled": cfg.MediaLimitsEnabled, "media_normal_devices": cfg.MediaNormalDevices, "media_normal_streams": cfg.MediaNormalStreams, "media_whitelist_devices": cfg.MediaWhitelistDevices, "media_whitelist_streams": cfg.MediaWhitelistStreams, "media_admin_devices": cfg.MediaAdminDevices, "media_admin_streams": cfg.MediaAdminStreams, "device_limit_enabled": cfg.DeviceLimitEnabled, "max_devices": cfg.MaxDevices, "max_streams": cfg.MaxStreams},
 		"RateLimit": {
 			"enabled": cfg.RateLimitEnabled, "global_per_minute": cfg.RateLimitGlobalPerMinute, "login_per_minute": cfg.RateLimitLoginPerMinute,

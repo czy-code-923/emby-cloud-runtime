@@ -366,6 +366,7 @@ func (a *App) embyUpdatePolicy(ctx context.Context, userID string, update func(m
 	}
 	update(policy)
 	embyHardenManagedPolicy(policy)
+	a.embyApplyPlaybackPolicy(policy)
 	var ignored map[string]any
 	return a.embyPost(ctx, "/Users/"+urlPathEscape(userID)+"/Policy", policy, &ignored)
 }

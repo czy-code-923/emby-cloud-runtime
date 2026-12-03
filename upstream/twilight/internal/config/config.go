@@ -375,6 +375,10 @@ type Config struct {
 	UserLimit                    int
 	DeviceLimitEnabled           bool
 	MediaLimitsEnabled           bool
+	MediaVideoTranscoding        bool
+	MediaAudioTranscoding        bool
+	MediaPlaybackRemux           bool
+	MediaHardwareEncoding        bool
 	MediaNormalDevices           int
 	MediaNormalStreams           int
 	MediaWhitelistDevices        int
@@ -688,6 +692,10 @@ func loadConfig(path string, overrides bool) (Config, error) {
 	cfg.SystemUpdateTime = reader.stringValue(cfg.SystemUpdateTime, "SystemUpdate.auto_update_time", "auto_update_time")
 	cfg.DeviceLimitEnabled = reader.boolValue(cfg.DeviceLimitEnabled, "DeviceLimit.enabled", "DeviceLimit.device_limit_enabled", "device_limit_enabled")
 	cfg.MediaLimitsEnabled = reader.boolValue(cfg.MediaLimitsEnabled, "DeviceLimit.media_limits_enabled")
+	cfg.MediaVideoTranscoding = reader.boolValue(cfg.MediaVideoTranscoding, "Playback.video_transcoding")
+	cfg.MediaAudioTranscoding = reader.boolValue(cfg.MediaAudioTranscoding, "Playback.audio_transcoding")
+	cfg.MediaPlaybackRemux = reader.boolValue(cfg.MediaPlaybackRemux, "Playback.remux")
+	cfg.MediaHardwareEncoding = reader.boolValue(cfg.MediaHardwareEncoding, "Playback.hardware_encoding")
 	cfg.MediaNormalDevices = reader.intValue(cfg.MediaNormalDevices, "DeviceLimit.media_normal_devices")
 	cfg.MediaNormalStreams = reader.intValue(cfg.MediaNormalStreams, "DeviceLimit.media_normal_streams")
 	cfg.MediaWhitelistDevices = reader.intValue(cfg.MediaWhitelistDevices, "DeviceLimit.media_whitelist_devices")

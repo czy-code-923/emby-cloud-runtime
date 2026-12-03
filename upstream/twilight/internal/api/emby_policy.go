@@ -37,6 +37,12 @@ func embyForceDirectPlay(policy map[string]any) {
 	}
 }
 
+func (a *App) embyApplyPlaybackPolicy(policy map[string]any) {
+	policy["EnableVideoPlaybackTranscoding"] = a.cfg().MediaVideoTranscoding
+	policy["EnableAudioPlaybackTranscoding"] = a.cfg().MediaAudioTranscoding
+	policy["EnablePlaybackRemuxing"] = a.cfg().MediaPlaybackRemux
+}
+
 func embyGrantAllLibraryAccess(policy map[string]any) {
 	policy["EnableAllFolders"] = true
 	policy["EnabledFolders"] = []string{}

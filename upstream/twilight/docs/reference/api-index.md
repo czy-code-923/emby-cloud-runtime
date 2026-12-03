@@ -2,6 +2,8 @@
 
 ## Emby Cloud 发行版新增版本接口
 
+媒体管家服务器播放策略：`GET /api/v2/integrations/media-playback-policy`、`PUT /api/v2/integrations/media-playback-policy`。读取限管理员所属的专用`media:sync`密钥；写入还需密钥所属管理员的当前密码与配置修订号。密钥单独不能开启转码。四项默认关闭，硬件编码需原生Emby报告可用硬件；同步原生策略与持久化配置，保留设备、身份、库范围和配额限制。
+
 详见 [正式版本升级](../features/deployment-updates.md)：`GET /api/v2/admin/deployment/status`、`POST /api/v2/admin/deployment/check`、`POST /api/v2/admin/deployment/apply`，均需管理员鉴权；应用版本另需当前密码复核、显式WebUI意图与审计。
 
 本文是 Twilight 后端接口的速查索引，覆盖 `/api/v1` 与 `/api/v2` 两套路由，用于快速核对每条路由的请求方法、路径、鉴权级别和所属模块。本文严格依据 `internal/api/routes.go`（v1）与 `internal/api/routes_v2.go`（v2）中 `a.add(method, path, authLevel, handler)` 的真实注册逐条整理；详细的请求/响应示例见 [后端 API 详参](../reference/backend-api.md)，外部 API Key 接入说明见 [API Key 外部接入](../reference/api-key.md)。
