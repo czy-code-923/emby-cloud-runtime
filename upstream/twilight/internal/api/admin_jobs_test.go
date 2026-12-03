@@ -394,7 +394,7 @@ func TestTelegramLeaveThenRejoinRestoresEmby(t *testing.T) {
 	if summary, _, err := app.enforceTelegramMembership(context.Background(), true); err != nil || int(numeric(summary["disabled"])) != 2 {
 		t.Fatalf("leave run: err=%v summary=%#v", err, summary)
 	}
-	if cur, _ := app.store().User(leaver.UID); cur.Active || cur.DisabledReason != store.DisabledReasonTelegramMembership || !cur.EmbyAutoDisabled || !emby.isDisabled("emby-leaver") {
+	if cur, _ := app.store().User(leaver.UID); !cur.Active || !cur.MembershipRestricted || !cur.EmbyAutoDisabled || !emby.isDisabled("emby-leaver") {
 		t.Fatalf("leaver not disabled as expected: %#v", cur)
 	}
 	left.Store(false)
@@ -402,7 +402,7 @@ func TestTelegramLeaveThenRejoinRestoresEmby(t *testing.T) {
 	if err != nil || int(numeric(summary["rejoined_enabled"])) != 2 {
 		t.Fatalf("rejoin run: err=%v summary=%#v", err, summary)
 	}
-	if cur, _ := app.store().User(leaver.UID); !cur.Active || cur.DisabledReason != "" || cur.EmbyDisabled || emby.isDisabled("emby-leaver") {
+	if cur, _ := app.store().User(leaver.UID); !cur.Active || cur.MembershipRestricted || cur.DisabledReason != "" || cur.EmbyDisabled || emby.isDisabled("emby-leaver") {
 		t.Fatalf("rejoin must restore web and Emby: %#v remote=%v", cur, emby.isDisabled("emby-leaver"))
 	}
 	if cur, _ := app.store().User(banned.UID); !cur.Active || !emby.isDisabled("emby-banned") {

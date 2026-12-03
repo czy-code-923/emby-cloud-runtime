@@ -977,7 +977,7 @@ func inviteCodeRandomAlgorithmOptions() []map[string]any {
 func regcodeDecoyActionOptions() []map[string]any {
 	return []map[string]any{
 		{"label": "仅记录违规审计", "value": "log_only"},
-		{"label": "禁用 Web 账号", "value": "disable_user"},
+		{"label": "仅限制 Emby（兼容旧配置，不停用 Web）", "value": "disable_user"},
 		{"label": "禁用 Emby 账号", "value": "disable_emby"},
 	}
 }

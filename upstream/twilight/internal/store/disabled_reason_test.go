@@ -19,7 +19,7 @@ func TestDisabledReasonClearedByOtherActiveChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	updated, disabled, _, err := st.DisableUserForTelegramMembership(u.UID)
-	if err != nil || !disabled || updated.DisabledReason != DisabledReasonTelegramMembership {
+	if err != nil || !disabled || !updated.Active || !updated.MembershipRestricted || updated.DisabledReason != "" {
 		t.Fatalf("membership disable: disabled=%v err=%v user=%#v", disabled, err, updated)
 	}
 	if updated, err = st.SetUserActiveAtomic(u.UID, true); err != nil || updated.DisabledReason != "" {

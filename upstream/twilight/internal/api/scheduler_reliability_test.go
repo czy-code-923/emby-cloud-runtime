@@ -221,8 +221,11 @@ func TestSchedulerExpiryCancellationPreservesCompletedAudit(t *testing.T) {
 	}
 	disabled := 0
 	for _, user := range app.store().ListUsers() {
-		if !user.Active {
+		if user.EmbyDisabled {
 			disabled++
+		}
+		if !user.Active {
+			t.Fatal("automatic expiry disabled Web account")
 		}
 	}
 	if disabled != 1 {

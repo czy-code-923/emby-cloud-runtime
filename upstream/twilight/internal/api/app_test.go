@@ -4637,7 +4637,7 @@ func TestTelegramPanelEmbyDeleteRequiresConfirmAndClearsLocalBinding(t *testing.
 		t.Fatalf("expected one Emby delete request, got %d", deleteCount)
 	}
 	current, _ = app.store().User(user.UID)
-	if current.EmbyID != "" || current.EmbyUsername != "" || current.PendingEmby || current.PendingEmbyDays != nil {
+	if current.EmbyID != "" || current.EmbyUsername != "" || !current.PendingEmby || !current.EmbyReenrollment || current.PendingEmbyDays != nil {
 		t.Fatalf("local Emby binding was not cleared: %#v", current)
 	}
 	if len(tgRequests) == 0 || !strings.Contains(asString(tgRequests[len(tgRequests)-1]["text"]), "Emby 账号已删除") {
@@ -6754,7 +6754,7 @@ func TestInviteChildCanDetachSelfAfterExpiryAndDeleteOwnEmby(t *testing.T) {
 		t.Fatalf("self detach should drop the usage reference and keep the code consumed: %#v", invite)
 	}
 	updated, ok := app.store().User(child.UID)
-	if !ok || !updated.Active || updated.EmbyID != "" || updated.EmbyUsername != "" || updated.EmbyDisabled || updated.PendingEmby {
+	if !ok || !updated.Active || updated.EmbyID != "" || updated.EmbyUsername != "" || updated.EmbyDisabled || !updated.PendingEmby || !updated.EmbyReenrollment {
 		t.Fatalf("self detach should keep web account active and clear Emby binding: %#v", updated)
 	}
 }

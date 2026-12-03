@@ -234,7 +234,7 @@ func TestJianweiSchedulerFiniteWhitelistExpiryDoesNotRemainProtected(t *testing.
 		t.Fatal(e)
 	}
 	after, _ := a.store().User(u.UID)
-	if after.Active {
-		t.Fatal("expired finite whitelist bypassed daily expiry checks")
+	if !after.Active || after.ExpiredAt > now || after.WhitelistUntil > now {
+		t.Fatal("expired finite whitelist must retain Web without renewed media entitlement")
 	}
 }

@@ -175,6 +175,12 @@ func (a *App) enforceTelegramMembershipWithOptions(ctx context.Context, opts tel
 			}
 			continue
 		}
+		if !u.Active {
+			if len(missing) == 0 {
+				result["skipped_other_disabled"] = int(numeric(result["skipped_other_disabled"])) + 1
+			}
+			continue
+		}
 		if u.Active && !u.MembershipRestricted && len(missing) > 0 {
 			toDisable = append(toDisable, membershipDisablePlan{user: u, missing: missing})
 			continue

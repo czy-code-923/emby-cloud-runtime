@@ -69,6 +69,9 @@ func miniMediaOperationAllowed(method, path string) bool {
 	}
 	section := parts[1]
 	if method == http.MethodGet {
+		if section == "metadata" {
+			return len(parts) == 3 && parts[2] == "policy"
+		}
 		switch section {
 		case "overview", "jobs", "requests", "resources", "subscriptions", "feeds", "operations", "connectors", "search", "libraries", "sources", "automation":
 			return true
@@ -80,6 +83,9 @@ func miniMediaOperationAllowed(method, path string) bool {
 		return false
 	}
 	if method == http.MethodPut {
+		if section == "metadata" {
+			return len(parts) == 3 && parts[2] == "policy"
+		}
 		if section == "automation" && len(parts) == 2 {
 			return true
 		}

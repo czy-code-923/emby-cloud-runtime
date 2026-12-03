@@ -6,6 +6,9 @@ import (
 )
 
 func TestJianweiMiniMediaAutomationAllowed(t *testing.T) {
+	if !miniMediaOperationAllowed(http.MethodGet, "/api/metadata/policy") || !miniMediaOperationAllowed(http.MethodPut, "/api/metadata/policy") || miniMediaOperationAllowed(http.MethodPut, "/api/metadata/secrets") {
+		t.Fatal("metadata priority permissions are incorrect")
+	}
 	if !miniMediaOperationAllowed(http.MethodPut, "/api/automation") || !miniMediaOperationAllowed(http.MethodGet, "/api/automation") {
 		t.Fatal("bounded automation controls denied")
 	}
