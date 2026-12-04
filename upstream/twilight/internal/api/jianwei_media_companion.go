@@ -84,6 +84,17 @@ func (a *App) enrichCompanionMedia(ctx context.Context, data any, requested ...s
 				ids = append(ids, id)
 				seen[id] = true
 			}
+			if sources, ok := x["MediaSources"].([]any); ok {
+				for _, entry := range sources {
+					if source, ok := entry.(map[string]any); ok {
+						owner := asString(source["ItemId"])
+						if mediaID(owner) && !seen[owner] && len(ids) < 200 {
+							ids = append(ids, owner)
+							seen[owner] = true
+						}
+					}
+				}
+			}
 			for _, key := range []string{"Items", "SearchHints"} {
 				if child, ok := x[key]; ok {
 					collect(child)
@@ -98,6 +109,7 @@ func (a *App) enrichCompanionMedia(ctx context.Context, data any, requested ...s
 	type sourceInfo struct {
 		Size      int64  `json:"size"`
 		Extension string `json:"extension"`
+		Available *bool  `json:"available"`
 	}
 	var result struct {
 		Items map[string]struct {
@@ -128,14 +140,26 @@ func (a *App) enrichCompanionMedia(ctx context.Context, data any, requested ...s
 					x["Size"] = info.Size
 				}
 				if sources, ok := x["MediaSources"].([]any); ok {
+					visible := make([]any, 0, len(sources))
+					hidden := false
 					for _, source := range sources {
 						if s, ok := source.(map[string]any); ok {
 							details, found := info.Sources[asString(s["Id"])]
+							if owner, ok := result.Items[asString(s["ItemId"])]; ok {
+								if alternative, exists := owner.Sources[asString(s["Id"])]; exists {
+									details, found = alternative, true
+								}
+							}
+							if found && details.Available != nil && !*details.Available {
+								hidden = true
+								continue
+							}
 							if !found && len(sources) > 1 {
+								visible = append(visible, source)
 								continue
 							}
 							if !found {
-								details = sourceInfo{info.Size, info.Extension}
+								details = sourceInfo{Size: info.Size, Extension: info.Extension}
 							}
 							if numberValue(s["Size"]) <= 0 {
 								s["Size"] = details.Size
@@ -143,6 +167,13 @@ func (a *App) enrichCompanionMedia(ctx context.Context, data any, requested ...s
 							if asString(s["Container"]) == "" || asString(s["Container"]) == "strm" {
 								s["Container"] = details.Extension
 							}
+						}
+						visible = append(visible, source)
+					}
+					x["MediaSources"] = visible
+					if hidden && len(visible) > 0 {
+						if first, ok := visible[0].(map[string]any); ok && numberValue(first["Size"]) > 0 {
+							x["Size"] = first["Size"]
 						}
 					}
 				}

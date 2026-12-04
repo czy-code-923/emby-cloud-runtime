@@ -132,6 +132,10 @@ func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.
 		fail(w, http.StatusServiceUnavailable, "网盘直链签发暂慢，已停止本轮等待，请稍后重试或选择健康副本")
 		return true
 	}
+	if managed && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusConflict) {
+		fail(w, http.StatusConflict, "所选版本当前不可用，请刷新影片资料或在媒体管家重新定位；未使用VPS视频代理")
+		return true
+	}
 	if managed && resp.StatusCode == http.StatusFailedDependency {
 		fail(w, http.StatusFailedDependency, "网盘拒绝此资源的原文件直链权限，请检查会员、授权或可用副本；未使用VPS视频代理")
 		return true

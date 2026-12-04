@@ -103,3 +103,52 @@ func TestJianweiRouteScopeRemovesForeignAlternateVersions(t *testing.T) {
 		t.Fatal("version scope or per-user state changed")
 	}
 }
+
+func TestJianweiEnrichmentHidesOnlyKnownUnavailableVersion(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			IDs []string `json:"ids"`
+		}
+		json.NewDecoder(r.Body).Decode(&body)
+		if len(body.IDs) != 2 {
+			t.Error("alternate owner was not queried", body.IDs)
+		}
+		json.NewEncoder(w).Encode(map[string]any{"items": map[string]any{
+			"66": map[string]any{"size": 100, "extension": "mkv", "sources": map[string]any{"primary": map[string]any{"size": 100, "extension": "mkv", "available": true}}},
+			"67": map[string]any{"size": 200, "extension": "mkv", "sources": map[string]any{"alternate": map[string]any{"size": 200, "extension": "mkv", "available": false}}},
+		}})
+	}))
+	defer server.Close()
+	t.Setenv("JW_MEDIA_RESOLVER_URL", server.URL+"/internal/resolve")
+	t.Setenv("JW_MEDIA_RESOLVER_SECRET", "fixture-key")
+	body := map[string]any{"Id": "66", "Type": "Movie", "Size": 200, "UserData": map[string]any{"IsFavorite": true}, "MediaSources": []any{map[string]any{"Id": "primary", "ItemId": "66", "Size": 100}, map[string]any{"Id": "alternate", "ItemId": "67", "Size": 200}}}
+	a := &App{}
+	a.enrichCompanionMedia(context.Background(), body)
+	if len(body["MediaSources"].([]any)) != 1 || numberValue(body["Size"]) != 100 || body["Id"] != "66" || !body["UserData"].(map[string]any)["IsFavorite"].(bool) {
+		t.Fatal("unavailable source leaked or identity changed", body)
+	}
+}
+
+func TestJianweiUnavailableMappedVersionNeverFallsBackToEmby(t *testing.T) {
+	for _, code := range []int{404, 409} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			a := newTestApp(t)
+			native := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				json.NewEncoder(w).Encode(map[string]any{"Id": "66", "MediaSources": []any{map[string]any{"Id": "primary", "ItemId": "66", "Path": "http://jianwei-scheduler:8090/internal/source/main/file.mkv?sig=fixture"}}})
+			}))
+			defer native.Close()
+			a.cfg().EmbyURL = native.URL
+			resolver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(code) }))
+			defer resolver.Close()
+			t.Setenv("JW_MEDIA_RESOLVER_URL", resolver.URL)
+			t.Setenv("JW_MEDIA_RESOLVER_SECRET", strings.Repeat("x", 40))
+			uri, _ := url.Parse("/Videos/66/stream.mkv?MediaSourceId=primary")
+			req := httptest.NewRequest("GET", uri.String(), nil)
+			req.Header.Set("X-Emby-Token", "fixture-token")
+			out := httptest.NewRecorder()
+			if !a.tryMediaResolver(out, req, uri, "user") || out.Code != 409 {
+				t.Fatal("missing mapping proxied or misclassified", out.Code)
+			}
+		})
+	}
+}
