@@ -66,7 +66,7 @@ func TestJianweiManagedCloudFailureNeverFallsBackToEmbyByteProxy(t *testing.T) {
 	}))
 	defer native.Close()
 	a.cfg().EmbyURL = native.URL
-	resolver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(503) }))
+	resolver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Header().Set("Retry-After", "2"); w.WriteHeader(503) }))
 	defer resolver.Close()
 	t.Setenv("JW_MEDIA_RESOLVER_URL", resolver.URL)
 	t.Setenv("JW_MEDIA_RESOLVER_SECRET", strings.Repeat("x", 40))
@@ -76,6 +76,9 @@ func TestJianweiManagedCloudFailureNeverFallsBackToEmbyByteProxy(t *testing.T) {
 	out := httptest.NewRecorder()
 	if !a.tryMediaResolver(out, r, uri, "user") || out.Code != 503 {
 		t.Fatal("cloud failure bypassed account pool", out.Code)
+	}
+	if out.Header().Get("Retry-After") != "2" {
+		t.Fatal("slow resolution lost its short retry interval")
 	}
 	managed = false
 	out = httptest.NewRecorder()
