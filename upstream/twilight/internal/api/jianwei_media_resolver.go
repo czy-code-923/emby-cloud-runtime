@@ -15,7 +15,7 @@ import (
 
 // Called only after the original gateway permit and route/library scope have
 // passed. A 302 must not create viewing events or bypass native item policy.
-func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.URL, uid string) bool {
+func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.URL, uid string, scopes ...*mediaRouteScope) bool {
 	endpoint := os.Getenv("JW_MEDIA_RESOLVER_URL")
 	secret := os.Getenv("JW_MEDIA_RESOLVER_SECRET")
 	if uid == "" || (r.Method != "GET" && r.Method != "HEAD") {
@@ -54,7 +54,60 @@ func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.
 	if endpoint == "" || len(secret) < 32 {
 		return unavailable()
 	}
-	raw, _ := json.Marshal(map[string]string{"emby_item_id": itemID, "ua": r.UserAgent(), "ip": r.Header.Get("X-JW-Client-IP"), "method": r.Method, "viewer": a.companionViewer(r, uri, uid), "media_source_id": mediaQuery(uri.Query(), "MediaSourceId")})
+	sourceID := mediaQuery(uri.Query(), "MediaSourceId")
+	sourceItemID := ""
+	if managed && sourceID != "" {
+		var selected map[string]any
+		if sources, ok := item["MediaSources"].([]any); ok {
+			for _, entry := range sources {
+				if source, ok := entry.(map[string]any); ok && asString(source["Id"]) == sourceID {
+					selected = source
+					break
+				}
+			}
+		}
+		if selected == nil {
+			fail(w, http.StatusConflict, "所选版本已变化，请刷新影片资料并重新选择")
+			return true
+		}
+		owner := asString(selected["ItemId"])
+		if owner != "" && owner != itemID {
+			if !mediaID(owner) || !companionSourcePath(asString(selected["Path"])) {
+				return unavailable()
+			}
+			// ItemId is native Emby's declared owner, never parsed from a
+			// client-supplied source ID. Recheck both user and route scope.
+			target, err := a.validatedEmbyEndpoint("/Users/" + url.PathEscape(uid) + "/Items/" + url.PathEscape(owner))
+			var owned map[string]any
+			if err != nil || getJSON(r.Context(), target, map[string]string{"X-Emby-Token": token}, &owned) != nil || asString(owned["Id"]) != owner {
+				fail(w, http.StatusForbidden, "此版本不可访问")
+				return true
+			}
+			for _, scope := range scopes {
+				if scope != nil && !scope.allowed(r.Context(), owner, asString(owned["ParentId"])) {
+					fail(w, http.StatusForbidden, "此线路不可访问该版本")
+					return true
+				}
+			}
+			confirmed := false
+			if sources, ok := owned["MediaSources"].([]any); ok {
+				for _, entry := range sources {
+					if source, ok := entry.(map[string]any); ok && asString(source["Id"]) == sourceID && asString(source["Path"]) == asString(selected["Path"]) {
+						confirmed = true
+						break
+					}
+				}
+			}
+			if !confirmed {
+				fail(w, http.StatusConflict, "版本来源已变化，请刷新影片资料")
+				return true
+			}
+			sourceItemID = owner
+		}
+	}
+	// Keep the original item as the lease/event subject. Only the resource
+	// lookup uses the separately verified alternate-version owner.
+	raw, _ := json.Marshal(map[string]string{"emby_item_id": itemID, "source_item_id": sourceItemID, "ua": r.UserAgent(), "ip": r.Header.Get("X-JW-Client-IP"), "method": r.Method, "viewer": a.companionViewer(r, uri, uid), "media_source_id": sourceID})
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	req, e := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(raw))

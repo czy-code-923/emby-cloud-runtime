@@ -196,7 +196,7 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 			return
 		}
 	}
-	if p.UID > 0 && a.tryMediaResolver(w, r, uri, proxyUser.EmbyID) {
+	if p.UID > 0 && a.tryMediaResolver(w, r, uri, proxyUser.EmbyID, scope) {
 		return
 	}
 	endpoint, e := a.validatedEmbyEndpoint("")
@@ -440,6 +440,19 @@ func (s *mediaRouteScope) filterJSON(ctx context.Context, data any, items bool) 
 		}
 		return out, nil
 	case map[string]any:
+		if sources, ok := v["MediaSources"].([]any); ok {
+			visible := make([]any, 0, len(sources))
+			for _, entry := range sources {
+				if source, ok := entry.(map[string]any); ok {
+					owner := asString(source["ItemId"])
+					if owner != "" && owner != asString(v["Id"]) && !s.allowed(ctx, owner, "") {
+						continue
+					}
+				}
+				visible = append(visible, entry)
+			}
+			v["MediaSources"] = visible
+		}
 		for _, key := range []string{"Items", "SearchHints"} {
 			if raw, ok := v[key]; ok {
 				filtered, e := s.filterJSON(ctx, raw, true)
