@@ -119,7 +119,7 @@ func (a *App) mainLibraryScope() ([]string, bool) {
 }
 func (a *App) memberPlaybackLines(u store.User) ([]map[string]string, []map[string]string) {
 	lines, white := []map[string]string{}, []map[string]string{}
-	if !u.Active || u.EmbyID == "" || u.RebindingInProgress || u.EmbyDisabled && !u.EmbyAutoDisabled {
+	if !u.Active || u.MembershipRestricted || u.EmbyID == "" || u.RebindingInProgress || u.EmbyDisabled && !u.EmbyAutoDisabled {
 		return lines, white
 	}
 	all := store.FullMediaAccess(u, time.Now().Unix())

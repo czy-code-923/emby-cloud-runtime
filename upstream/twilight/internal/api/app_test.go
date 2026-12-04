@@ -1124,6 +1124,7 @@ func TestRegcodeInviteMediaAndSecurityFlows(t *testing.T) {
 	_, _ = app.store().UpdateUser(user.UID, func(u *store.User) error {
 		u.TelegramID = 12345
 		u.EmbyID = "emby-user"
+		u.ExpiredAt = time.Now().Unix() + 30*86400
 		return nil
 	})
 
@@ -5659,7 +5660,7 @@ func TestTargetedRegcodesAreCreatedListedAndEnforced(t *testing.T) {
 		t.Fatalf("target username was not searchable/listed, status=%d body=%s", list.Code, list.Body.String())
 	}
 
-	alpha, err := app.store().CreateUser(store.User{Username: "alpha", Role: store.RoleNormal, Active: true, EmbyID: "emby-alpha"})
+	alpha, err := app.store().CreateUser(store.User{Username: "alpha", Role: store.RoleNormal, Active: true, EmbyID: "emby-alpha", ExpiredAt: time.Now().Unix() + 30*86400})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -5733,7 +5734,7 @@ func TestTelegramTargetedRegcodesAreCreatedListedAndEnforced(t *testing.T) {
 		t.Fatalf("target telegram id was not searchable/listed, status=%d body=%s", list.Code, list.Body.String())
 	}
 
-	alpha, err := app.store().CreateUser(store.User{Username: "alpha", Role: store.RoleNormal, Active: true, EmbyID: "emby-alpha", TelegramID: 4242, TelegramUsername: "alpha_tg"})
+	alpha, err := app.store().CreateUser(store.User{Username: "alpha", Role: store.RoleNormal, Active: true, EmbyID: "emby-alpha", TelegramID: 4242, TelegramUsername: "alpha_tg", ExpiredAt: time.Now().Unix() + 30*86400})
 	if err != nil {
 		t.Fatal(err)
 	}

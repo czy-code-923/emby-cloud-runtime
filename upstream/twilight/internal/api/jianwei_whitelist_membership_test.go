@@ -95,7 +95,7 @@ func TestJianweiWhitelistCashRefundsKeepOtherTier(t *testing.T) {
 			a.cfg().RateLimitEnabled = false
 			t.Setenv("TWILIGHT_TWO_FACTOR_KEY", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("x", 32))))
 			now := time.Now().Unix()
-			u, err := a.store().CreateUser(store.User{Username: "white-refund-clock", Role: store.RoleNormal, Active: true, EmbyID: "refund-native", ExpiredAt: now + 10*86400})
+			u, err := a.store().CreateUser(store.User{Username: "white-refund-clock", TelegramID: 490013, Role: store.RoleNormal, Active: true, EmbyID: "refund-native", ExpiredAt: now + 10*86400})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -334,5 +334,34 @@ func TestJianweiWhitelistRedeemDeepLinkUpgradesRegisteredUser(t *testing.T) {
 	after, _ := a.store().User(u.UID)
 	if after.Role != store.RoleWhitelist || after.EmbyID != u.EmbyID || after.ExpiredAt != u.ExpiredAt {
 		t.Fatal("registered deep link did not grant white", messages)
+	}
+}
+
+func TestJianweiWhitelistExpiredLegacyHistoryStillRenews(t *testing.T) {
+	a := newTestApp(t)
+	a.cfg().RateLimitEnabled = false
+	now := time.Now().Unix()
+	u, err := a.store().CreateUser(store.User{Username: "legacy-white-history", Role: store.RoleNormal, Active: true, EmbyID: "legacy-native", ExpiredAt: now + 86400})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = a.store().UpsertRegCode(store.RegCode{Code: "legacy-white-history-code", Type: 3, WhitelistAction: "register", Days: 1, Active: true, UseCountLimit: 1, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if w := redeemWhiteFixture(t, a, u, "legacy-white-history-code"); w.Code != 200 {
+		t.Fatal(w.Code, w.Body)
+	}
+	u, err = a.store().UpdateUser(u.UID, func(v *store.User) error { v.Role = store.RoleNormal; v.WhitelistUntil = 0; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !a.store().HasWhitelistHistory(u.UID) {
+		t.Fatal("verified legacy lineage lost")
+	}
+	if err = a.store().UpsertRegCode(store.RegCode{Code: "legacy-white-renewal-code", Type: 3, WhitelistAction: "renew", Days: 30, Active: true, UseCountLimit: 1, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if w := redeemWhiteFixture(t, a, u, "legacy-white-renewal-code"); w.Code != 200 {
+		t.Fatal(w.Code, w.Body)
 	}
 }

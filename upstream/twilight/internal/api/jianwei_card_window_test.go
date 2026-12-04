@@ -72,7 +72,11 @@ func TestJianweiCardsDuringSelectedWindowResetAuthorizationAndApplyPrivileges(t 
 				}
 				u, _ = a.store().User(u.UID)
 				view, _ := a.store().RetentionView(u.UID, time.Now().Unix())
-				if u.ExpiredAt != originalEnd+30*retention.Day || view.Member.Member.Participation || view.Member.Member.Consent || view.ChoiceLocked || len(view.Ledger) != 0 {
+				expectedEnd := originalEnd
+				if kind == 2 {
+					expectedEnd += 30 * retention.Day
+				}
+				if u.ExpiredAt != expectedEnd || view.Member.Member.Participation || view.Member.Member.Consent || view.ChoiceLocked || len(view.Ledger) != 0 {
 					t.Fatal("old window or debit authorization survived card", view.Member)
 				}
 				if kind == 2 && (u.Role != store.RoleNormal || view.Selectable || view.SelectableAt != originalEnd+1) {
