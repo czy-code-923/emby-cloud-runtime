@@ -83,3 +83,30 @@ func TestJianweiManagedCloudFailureNeverFallsBackToEmbyByteProxy(t *testing.T) {
 		t.Fatal("native local media lost its original path")
 	}
 }
+
+func TestJianweiCloudHeadCompatibilityNeverTransfersMediaBytes(t *testing.T) {
+	a := newTestApp(t)
+	native := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"Id": "66", "MediaSources": []any{map[string]any{"Path": "http://jianwei-scheduler:8090/internal/source/fixture/file.mkv?sig=private"}}})
+	}))
+	defer native.Close()
+	a.cfg().EmbyURL = native.URL
+	resolver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"mode": "metadata", "size": 3852901, "content_type": "video/mp4"})
+	}))
+	defer resolver.Close()
+	t.Setenv("JW_MEDIA_RESOLVER_URL", resolver.URL)
+	t.Setenv("JW_MEDIA_RESOLVER_SECRET", strings.Repeat("x", 40))
+	uri, _ := url.Parse("/Videos/66/original.mkv")
+	req := httptest.NewRequest(http.MethodHead, uri.String(), nil)
+	req.Header.Set("X-Emby-Token", "fixture-token")
+	out := httptest.NewRecorder()
+	if !a.tryMediaResolver(out, req, uri, "user") || out.Code != 200 || out.Header().Get("Content-Length") != "3852901" || out.Body.Len() != 0 {
+		t.Fatal("HEAD metadata compatibility failed", out.Code, out.Header(), out.Body.String())
+	}
+	req = httptest.NewRequest(http.MethodGet, uri.String(), nil)
+	out = httptest.NewRecorder()
+	if !a.tryMediaResolver(out, req, uri, "user") || out.Code != 503 {
+		t.Fatal("metadata response must never satisfy video GET", out.Code)
+	}
+}

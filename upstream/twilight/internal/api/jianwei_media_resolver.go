@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -80,12 +82,30 @@ func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.
 		return unavailable()
 	}
 	var answer struct {
-		URL    string `json:"url"`
-		Mode   string `json:"mode"`
-		Ticket string `json:"ticket"`
+		URL         string `json:"url"`
+		Mode        string `json:"mode"`
+		Ticket      string `json:"ticket"`
+		Size        int64  `json:"size"`
+		ContentType string `json:"content_type"`
 	}
 	if json.NewDecoder(io.LimitReader(resp.Body, 16384)).Decode(&answer) != nil {
 		return unavailable()
+	}
+	if answer.Mode == "metadata" {
+		if r.Method != http.MethodHead || !managed || answer.Size <= 0 {
+			return unavailable()
+		}
+		kind, _, err := mime.ParseMediaType(answer.ContentType)
+		if err != nil {
+			kind = "application/octet-stream"
+		}
+		w.Header().Set("Content-Type", kind)
+		w.Header().Set("Content-Length", strconv.FormatInt(answer.Size, 10))
+		w.Header().Set("Accept-Ranges", "bytes")
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Set("X-JW-Delivery", "cloud-head-metadata")
+		w.WriteHeader(http.StatusOK)
+		return true
 	}
 	if answer.Mode == "proxy" {
 		if len(answer.Ticket) < 30 || len(answer.Ticket) > 12000 {
