@@ -175,6 +175,9 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 			return
 		}
 		inviterForUse = inviter
+		if inviterForUse.Role == store.RoleWhitelist {
+			inviterForUse.ExpiredAt = store.MembershipExpiry(inviterForUse, time.Now().Unix())
+		}
 		if a.inviteDepth(inviterForUse.UID) >= a.cfg().InviteMaxDepth {
 			failWithCode(w, http.StatusForbidden, ErrInviteDepthExceeded, "邀请树层级已达上限")
 			return

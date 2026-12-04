@@ -2220,9 +2220,10 @@ func (a *App) handleExpiringUsers(w http.ResponseWriter, r *http.Request, _ Para
 	now := time.Now().Unix()
 	items := []map[string]any{}
 	for _, u := range a.store().ListUsers() {
-		if u.ExpiredAt > now && u.ExpiredAt <= deadline {
-			remaining := u.ExpiredAt - now
-			items = append(items, map[string]any{"uid": u.UID, "username": u.Username, "telegram_id": nullableInt(u.TelegramID), "expired_at": u.ExpiredAt, "remaining_seconds": remaining, "remaining_str": formatSeconds(remaining)})
+		end := store.MembershipExpiry(u, now)
+		if end > now && end <= deadline {
+			remaining := end - now
+			items = append(items, map[string]any{"uid": u.UID, "username": u.Username, "telegram_id": nullableInt(u.TelegramID), "expired_at": end, "main_expired_at": u.ExpiredAt, "whitelist_until": u.WhitelistUntil, "remaining_seconds": remaining, "remaining_str": formatSeconds(remaining)})
 		}
 	}
 	ok(w, "OK", map[string]any{"days": days, "count": len(items), "users": items})

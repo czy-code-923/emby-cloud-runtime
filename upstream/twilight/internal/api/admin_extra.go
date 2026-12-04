@@ -1044,7 +1044,7 @@ func (a *App) handleTelegramRejoinedEnable(w http.ResponseWriter, r *http.Reques
 		if u.Active || u.TelegramID == 0 {
 			continue
 		}
-		if u.ExpiredAt > 0 && u.ExpiredAt < now {
+		if end := a.memberExpiry(u); end > 0 && end < now {
 			skipped = append(skipped, map[string]any{"uid": u.UID, "username": u.Username, "reason": "expired"})
 			continue
 		}

@@ -259,6 +259,9 @@ func (a *App) disableRemoteEmbyForUnbind(w http.ResponseWriter, r *http.Request,
 // 注意与 userEntitlementOK 的差异：那条同时收 Active 与 ExpiredAt，用于
 // "有 entitlement 才能消费"判定；本 helper 只负责在 !Active 路径下区分原因。
 func userExpiredOnly(user store.User) bool {
+	if user.Role == store.RoleWhitelist {
+		user.ExpiredAt = store.MembershipExpiry(user, time.Now().Unix())
+	}
 	if user.ExpiredAt == 0 || expiryIsPermanent(user.ExpiredAt) {
 		return false
 	}
@@ -1172,6 +1175,9 @@ func userEntitlementOK(user store.User) bool {
 	if !user.Active {
 		return false
 	}
+	if user.Role == store.RoleWhitelist {
+		user.ExpiredAt = store.MembershipExpiry(user, time.Now().Unix())
+	}
 	if user.ExpiredAt > 0 && !expiryIsPermanent(user.ExpiredAt) && user.ExpiredAt <= time.Now().Unix() {
 		return false
 	}
@@ -1179,6 +1185,9 @@ func userEntitlementOK(user store.User) bool {
 }
 
 func (a *App) maxCodeDays(user store.User) (int, string) {
+	if user.Role == store.RoleWhitelist {
+		user.ExpiredAt = store.MembershipExpiry(user, time.Now().Unix())
+	}
 	permanentMaxDays := a.cfg().PermanentInviteMaxDays
 	if permanentMaxDays <= 0 {
 		permanentMaxDays = 365
@@ -1231,6 +1240,9 @@ func (a *App) inviteActivationExpiryCap(u store.User) int64 {
 		return 0
 	}
 	inviter, ok := a.store().User(rel.ParentUID)
+	if inviter.Role == store.RoleWhitelist {
+		inviter.ExpiredAt = store.MembershipExpiry(inviter, time.Now().Unix())
+	}
 	if !ok || inviter.ExpiredAt <= 0 || inviter.ExpiredAt >= permanentExpiryUnix {
 		return 0
 	}

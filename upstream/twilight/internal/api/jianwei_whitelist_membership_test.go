@@ -365,3 +365,15 @@ func TestJianweiWhitelistExpiredLegacyHistoryStillRenews(t *testing.T) {
 		t.Fatal(w.Code, w.Body)
 	}
 }
+
+func TestJianweiWhitelistPrimaryExpiryOverridesExpiredOrdinaryForEligibility(t *testing.T) {
+	now := time.Now().Unix()
+	u := store.User{Role: store.RoleWhitelist, Active: true, EmbyID: "native", ExpiredAt: now - 86400, WhitelistUntil: now + 86400}
+	if !userEntitlementOK(u) || userExpiredOnly(u) || store.MembershipExpiry(u, now) != u.WhitelistUntil {
+		t.Fatal("expired lower tier hid active white")
+	}
+	u.WhitelistUntil = now - 1
+	if userEntitlementOK(u) || !userExpiredOnly(u) {
+		t.Fatal("fully expired white retained entitlement")
+	}
+}
