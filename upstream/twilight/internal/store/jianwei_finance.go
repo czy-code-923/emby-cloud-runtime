@@ -59,23 +59,24 @@ type ServiceIncident struct {
 	Actor     int64   `json:"actor"`
 }
 type EntitlementSource struct {
-	MainMissingBefore bool   `json:"main_missing_before,omitempty"`
-	MainMissingAfter  bool   `json:"main_missing_after,omitempty"`
-	WhitelistBefore   int64  `json:"whitelist_before,omitempty"`
-	WhitelistAfter    int64  `json:"whitelist_after,omitempty"`
-	ServiceID         string `json:"service_id,omitempty"`
-	Offset            int64  `json:"offset"` // projection; original Before/After remain unchanged
-	Sequence          int64  `json:"sequence"`
-	ID                string `json:"id"`
-	UID               int64  `json:"uid"`
-	Kind              string `json:"kind"`
-	Before            int64  `json:"before"`
-	After             int64  `json:"after"`
-	RoleBefore        int    `json:"role_before"`
-	RoleAfter         int    `json:"role_after"`
-	At                int64  `json:"at"`
-	RevokedAt         int64  `json:"revoked_at"`
-	RefundSeconds     int64  `json:"refund_seconds"`
+	IndependentWhitelist bool   `json:"independent_whitelist,omitempty"`
+	MainMissingBefore    bool   `json:"main_missing_before,omitempty"`
+	MainMissingAfter     bool   `json:"main_missing_after,omitempty"`
+	WhitelistBefore      int64  `json:"whitelist_before,omitempty"`
+	WhitelistAfter       int64  `json:"whitelist_after,omitempty"`
+	ServiceID            string `json:"service_id,omitempty"`
+	Offset               int64  `json:"offset"` // projection; original Before/After remain unchanged
+	Sequence             int64  `json:"sequence"`
+	ID                   string `json:"id"`
+	UID                  int64  `json:"uid"`
+	Kind                 string `json:"kind"`
+	Before               int64  `json:"before"`
+	After                int64  `json:"after"`
+	RoleBefore           int    `json:"role_before"`
+	RoleAfter            int    `json:"role_after"`
+	At                   int64  `json:"at"`
+	RevokedAt            int64  `json:"revoked_at"`
+	RefundSeconds        int64  `json:"refund_seconds"`
 }
 type Reconciliation struct {
 	ID               string   `json:"id"`
@@ -369,7 +370,7 @@ func (s *Store) recordEntitlementLocked(id, kind string, before, after User, now
 		return
 	}
 	s.state.Finance.Revision++
-	s.state.Finance.Sources[id] = EntitlementSource{ID: id, UID: after.UID, Kind: kind, Before: before.ExpiredAt, After: after.ExpiredAt, RoleBefore: before.Role, RoleAfter: after.Role, MainMissingBefore: before.MainMembershipMissing, MainMissingAfter: after.MainMembershipMissing, WhitelistBefore: before.WhitelistUntil, WhitelistAfter: after.WhitelistUntil, At: now, Sequence: s.state.Finance.Revision}
+	s.state.Finance.Sources[id] = EntitlementSource{IndependentWhitelist: kind == "code_whitelist" && before.ExpiredAt == after.ExpiredAt, ID: id, UID: after.UID, Kind: kind, Before: before.ExpiredAt, After: after.ExpiredAt, RoleBefore: before.Role, RoleAfter: after.Role, MainMissingBefore: before.MainMembershipMissing, MainMissingAfter: after.MainMembershipMissing, WhitelistBefore: before.WhitelistUntil, WhitelistAfter: after.WhitelistUntil, At: now, Sequence: s.state.Finance.Revision}
 }
 
 // Refund only the unconsumed duration belonging to this exact source. A newer
@@ -381,7 +382,7 @@ func (s *Store) refundSourceLocked(o *ShopOrder, now int64) error {
 	}
 	source, ok := s.state.Finance.Sources[id]
 	u, exists := s.state.Users[o.UID]
-	if !ok || !exists || source.UID != o.UID || source.RevokedAt > 0 || (source.ServiceID == "" && u.ExpiredAt < 0) {
+	if !ok || !exists || source.UID != o.UID || source.RevokedAt > 0 || (source.ServiceID == "" && o.Product.Kind != 3 && u.ExpiredAt < 0) {
 		return ErrConflict
 	}
 	if source.ServiceID != "" {
@@ -393,7 +394,7 @@ func (s *Store) refundSourceLocked(o *ShopOrder, now int64) error {
 		}
 		before := u
 		u.ExpiredAt, u.Role, u.WhitelistUntil = source.Before, source.RoleBefore, source.WhitelistBefore
-		u.MainMembershipMissing = source.MainMissingBefore
+		u.MainMembershipMissing = source.MainMissingBefore || u.EmbyID != "" && source.MainMissingAfter
 		if u.PendingEmby && u.RegistrationCode == o.CodeKey {
 			u.PendingEmby = false
 			u.PendingEmbyDays = nil
@@ -410,6 +411,9 @@ func (s *Store) refundSourceLocked(o *ShopOrder, now int64) error {
 		s.state.Users[u.UID] = u
 		s.reconcileRetentionEntitlementsLocked()
 		return nil
+	}
+	if o.Product.Kind == 3 && source.IndependentWhitelist {
+		return s.refundIndependentWhitelistLocked(o, source, now)
 	}
 	if u.EmbyID == "" && u.PendingEmby && u.RegistrationCode == o.CodeKey {
 		u.PendingEmby = false
@@ -431,7 +435,7 @@ func (s *Store) refundSourceLocked(o *ShopOrder, now int64) error {
 	}
 	latest := source
 	for _, v := range s.state.Finance.Sources {
-		if v.UID == o.UID && v.ServiceID == "" && v.RevokedAt == 0 && v.Sequence > latest.Sequence {
+		if v.UID == o.UID && v.ServiceID == "" && !v.IndependentWhitelist && v.RevokedAt == 0 && v.Sequence > latest.Sequence {
 			latest = v
 		}
 	}
@@ -448,12 +452,12 @@ func (s *Store) refundSourceLocked(o *ShopOrder, now int64) error {
 	// Rebase later independent grants, preserving their original facts.
 	// A subsequent refund must not count their already consumed time again.
 	for otherID, other := range s.state.Finance.Sources {
-		if other.UID == u.UID && other.ServiceID == "" && other.RevokedAt == 0 && other.Sequence > source.Sequence && other.After > other.Before && other.Kind != "refund" {
+		if other.UID == u.UID && other.ServiceID == "" && !other.IndependentWhitelist && other.RevokedAt == 0 && other.Sequence > source.Sequence && other.After > other.Before && other.Kind != "refund" {
 			other.Offset += remaining
 			s.state.Finance.Sources[otherID] = other
 		}
 	}
-	if u.WhitelistUntil > removedStart {
+	if source.Kind == "code_whitelist" && u.WhitelistUntil > removedStart {
 		u.WhitelistUntil -= min(remaining, u.WhitelistUntil-removedStart)
 	}
 	u.ExpiredAt = max(now, u.ExpiredAt-remaining)
@@ -700,7 +704,6 @@ func (s *Store) expireTemporaryRolesLocked() {
 	for uid, u := range s.state.Users {
 		if u.Role == RoleWhitelist && u.WhitelistUntil > 0 && u.WhitelistUntil <= now && !u.PendingEmby {
 			u.Role = RoleNormal
-			u.WhitelistUntil = 0
 			s.state.Users[uid] = u
 		}
 	}

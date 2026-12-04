@@ -962,6 +962,15 @@ func (a *App) consumePendingEmbyEntitlementOnBind(u *store.User, before store.Us
 	if u.Role == store.RoleUnrecognized {
 		u.Role = store.RoleNormal
 	}
+	if u.Role == store.RoleWhitelist {
+		// Starting the shared Emby account must not replace the independently
+		// owned ordinary membership with the higher-tier duration.
+		u.ExpiredAt = before.ExpiredAt
+		if u.WhitelistUntil > 0 && days > 0 {
+			u.WhitelistUntil = expiryFromDays(days, time.Now())
+		}
+		return
+	}
 	if u.Role == store.RoleAdmin || (u.Role == store.RoleWhitelist && u.WhitelistUntil == 0) || days < 0 {
 		u.ExpiredAt = permanentExpiryUnix
 	} else {
@@ -1086,6 +1095,12 @@ func (a *App) handleRegisterEmby(w http.ResponseWriter, r *http.Request, params 
 		if u.Role == store.RoleUnrecognized {
 			u.Role = store.RoleNormal
 		}
+		if u.Role == store.RoleWhitelist {
+			if u.WhitelistUntil > 0 && days > 0 {
+				u.WhitelistUntil = expiryFromDays(days, time.Now())
+			}
+			return nil
+		}
 		if u.Role == store.RoleAdmin || (u.Role == store.RoleWhitelist && u.WhitelistUntil == 0) || days < 0 {
 			u.ExpiredAt = permanentExpiryUnix
 		} else {
@@ -1109,9 +1124,6 @@ func (a *App) handleRegisterEmby(w http.ResponseWriter, r *http.Request, params 
 		return
 	}
 	_ = a.embyApplyEnabledState(r.Context(), u.UID, u.EmbyID, a.embyShouldEnableUser(u))
-	if u.MainMembershipMissing {
-		_ = a.applyMediaStreamLimit(r.Context(), u)
-	}
 	if u.MainMembershipMissing {
 		_ = a.applyMediaStreamLimit(r.Context(), u)
 	}

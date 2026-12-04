@@ -55,7 +55,11 @@ func memberRoleName(role int) string {
 }
 
 func effectiveMember(u store.User) store.User {
-	if u.Role == store.RoleWhitelist && u.WhitelistUntil > 0 && u.WhitelistUntil <= time.Now().Unix() && !u.PendingEmby {
+	return effectiveMemberAt(u, time.Now().Unix())
+}
+
+func effectiveMemberAt(u store.User, now int64) store.User {
+	if u.Role == store.RoleWhitelist && u.WhitelistUntil > 0 && u.WhitelistUntil <= now && !u.PendingEmby {
 		u.Role = store.RoleNormal
 	}
 	return u
@@ -98,7 +102,7 @@ func (a *App) memberAccount(user store.User) map[string]any {
 		"icon": a.publicServerIconURL(), "name": cfg.AppName,
 		"uid": user.UID, "username": user.Username, "emby_username": user.EmbyUsername,
 		"media_enabled": user.EmbyID != "" && !user.EmbyDisabled && a.embyShouldEnableUser(user), "has_emby": user.EmbyID != "",
-		"expired_at": publicExpiryUnix(user.ExpiredAt), "points": a.store().Wallet(user.UID).Available, "wallet": a.store().Wallet(user.UID), "role_label": a.memberTitleLabel(user), "role_labels": a.memberTitles(user), "identities": a.memberIdentities(user), "main_membership_missing": user.MainMembershipMissing, "avatar": miniAvatarURL(user),
+		"expired_at": publicExpiryUnix(a.memberExpiry(user)), "main_expired_at": publicExpiryUnix(user.ExpiredAt), "whitelist_until": user.WhitelistUntil, "points": a.store().Wallet(user.UID).Available, "wallet": a.store().Wallet(user.UID), "role_label": a.memberTitleLabel(user), "role_labels": a.memberTitles(user), "identities": a.memberIdentities(user), "main_membership_missing": user.MainMembershipMissing, "avatar": miniAvatarURL(user),
 		"email_enabled": emailConfigured(cfg), "email_verified": user.EmailVerified, "email_masked": maskEmail(user.Email),
 		"signin_enabled": cfg.SigninEnabled, "last_signin": si.LastSignin,
 		"can_register":   user.EmbyID == "" && (user.PendingEmby || cfg.EmbyDirectRegisterEnabled),

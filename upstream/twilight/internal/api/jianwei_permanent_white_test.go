@@ -70,7 +70,7 @@ func TestJianweiPermanentWhitelistOrderRedeemRefund(t *testing.T) {
 				t.Fatal("redeem", w.Code, w.Body)
 			}
 			after, _ := a.store().User(buyer.UID)
-			if after.Role != store.RoleWhitelist || after.WhitelistUntil != 0 || after.ExpiredAt != permanentExpiryUnix {
+			if after.Role != store.RoleWhitelist || after.WhitelistUntil != 0 || after.ExpiredAt != before.ExpiredAt || a.memberExpiry(after) != -1 {
 				t.Fatal("permanence not applied", after.Role, after.ExpiredAt, after.WhitelistUntil)
 			}
 			if !bound && (!after.PendingEmby || after.PendingEmbyDays == nil || *after.PendingEmbyDays != -1) {

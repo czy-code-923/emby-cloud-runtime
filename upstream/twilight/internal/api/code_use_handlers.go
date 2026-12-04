@@ -76,12 +76,16 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 	}
 	codeType := int(numeric(preview["type"]))
 	paidReg, _ := a.store().RegCode(code)
+	if codeType == 3 && store.WhitePurchaseProtected(p.User) {
+		fail(w, 409, "已是永久白名单，无需重复兑换")
+		return
+	}
 	if !store.ValidWhitelistAction(paidReg) {
 		fail(w, 400, "卡码身份用途无效")
 		return
 	}
 	if paidReg.WhitelistAction != "" {
-		history := p.User.Role == store.RoleWhitelist || p.User.WhitelistUntil > 0
+		history := a.store().HasWhitelistHistory(p.User.UID)
 		if p.User.Role == store.RoleWhitelist && p.User.WhitelistUntil == 0 {
 			fail(w, 409, "已是永久白名单，无需重复兑换")
 			return
@@ -90,16 +94,19 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 			fail(w, 409, "已有白名单开通记录，请使用白名单续期码")
 			return
 		}
-		if paidReg.WhitelistAction == "renew" && (!history || p.User.EmbyID == "") {
+		if paidReg.WhitelistAction == "renew" && (!history || p.User.EmbyID == "" && !p.User.PendingEmby) {
 			fail(w, 409, "请先使用白名单注册码开通，再使用白名单续期码")
 			return
 		}
 	}
-	paidWhitelist := source == "regcode" && codeType == 3 && (paidReg.Source == "commerce" || paidReg.WhitelistAction != "")
 	mainActivation := source == "regcode" && codeType == 1 && p.User.EmbyID != "" && p.User.MainMembershipMissing
-	grantsEmby := codeGrantsEmbyRegistration(source, codeType) && !(paidWhitelist && p.User.EmbyID != "") && !mainActivation
+	grantsEmby := codeGrantsEmbyRegistration(source, codeType) && !(codeType == 3 && p.User.EmbyID != "") && !mainActivation
 	if codeType == 2 && p.User.MainMembershipMissing {
 		fail(w, 409, "尚未开通普通影视身份，请使用普通影视注册码")
+		return
+	}
+	if codeType == 2 && store.OrdinaryMembershipPermanent(p.User) {
+		fail(w, 409, "普通影视已为永久权益，无需兑换普通续期码；升级白名单请使用白名单码")
 		return
 	}
 	if source == "regcode" && codeType == 2 && rejectSelfServiceRenewalWithoutEmby(w, p.User) {
@@ -196,6 +203,7 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 			return store.ErrConflict
 		}
 		expiredBefore = u.ExpiredAt
+		hadMainMembership := !u.MainMembershipMissing && (u.EmbyID != "" || u.PendingEmby)
 		if source == "regcode" && reg.Type == 2 {
 			if err := validateSelfServiceRenewalTarget(*u); err != nil {
 				return err
@@ -239,48 +247,26 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 			case 3:
 				// A white-only newcomer must not acquire ordinary membership after
 				// the white entitlement expires. Preserve pre-existing ordinary rights.
-				if u.EmbyID == "" && !u.PendingEmby {
+				if u.EmbyID == "" && !hadMainMembership {
 					u.MainMembershipMissing = true
 				}
 				u.PendingServiceID = ""
-				if paidWhitelist {
-					if store.ShopPurchaseProtected(*u) {
-						return store.ErrConflict
-					}
-					if u.Role != store.RoleAdmin {
-						whiteBase := time.Now().Unix()
-						if u.Role == store.RoleWhitelist && u.WhitelistUntil > whiteBase {
-							whiteBase = u.WhitelistUntil
-						}
-						u.Role = store.RoleWhitelist
-						base := u.ExpiredAt
-						if base < time.Now().Unix() {
-							base = time.Now().Unix()
-						}
-						if days == -1 {
-							u.ExpiredAt = permanentExpiryUnix
-							u.WhitelistUntil = 0
-						} else {
-							u.ExpiredAt = base + int64(days)*86400
-							u.WhitelistUntil = whiteBase + int64(days)*86400
-						}
-					}
-					if u.EmbyID == "" {
-						u.PendingEmby = true
-						u.PendingEmbyDays = &days
-					}
-					break
+				if store.WhitePurchaseProtected(*u) {
+					return store.ErrConflict
 				}
-				if u.Role == store.RoleUnrecognized || u.Role == store.RoleNormal {
-					u.Role = store.RoleWhitelist
+				whiteBase := time.Now().Unix()
+				if u.Role == store.RoleWhitelist && u.WhitelistUntil > whiteBase {
+					whiteBase = u.WhitelistUntil
 				}
-				u.Active = true
-				u.WhitelistUntil = 0
-				u.ExpiredAt = permanentExpiryUnix
+				u.Role = store.RoleWhitelist
+				if days == -1 {
+					u.WhitelistUntil = 0
+				} else {
+					u.WhitelistUntil = whiteBase + int64(days)*86400
+				}
 				if u.EmbyID == "" {
-					permanentDays := -1
 					u.PendingEmby = true
-					u.PendingEmbyDays = &permanentDays
+					u.PendingEmbyDays = &days
 				}
 			}
 		}
@@ -300,7 +286,7 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 			// invite 续期：上限 = 邀请人剩余天数。统一走 renewExpiryAndReactivate
 			// 让"过期 invitee 重新使用 invite 码"路径自动重新激活账号。
 			renewExpiryAndReactivate(u, boundedInviteExpiry(addDaysToExpiry(u.ExpiredAt, days, time.Now()), inviterForUse.ExpiredAt))
-		} else if (u.Role != store.RoleWhitelist && u.Role != store.RoleAdmin) || (source == "regcode" && reg.Type == 2 && u.Role == store.RoleWhitelist && u.WhitelistUntil > 0) {
+		} else if source == "regcode" && (reg.Type == 1 || reg.Type == 2) {
 			// 管理员保持原到期（通常为永久），不因兑换卡码被改成有限期。
 			renewExpiryAndReactivate(u, addDaysToExpiry(u.ExpiredAt, days, time.Now()))
 		}
@@ -343,7 +329,7 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 	data := preview
 	// Entitlements are committed once. Remote reconciliation failure must not
 	// ask the member to redeem again or consume another code.
-	if u.EmbyID != "" && (mainActivation || u.Role != p.User.Role || (u.EmbyDisabled && u.EmbyAutoDisabled)) {
+	if u.EmbyID != "" && (mainActivation || codeType == 3 || u.Role != p.User.Role || (u.EmbyDisabled && u.EmbyAutoDisabled)) {
 		ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 		pending := false
 		if u.EmbyDisabled && u.EmbyAutoDisabled && a.embyShouldEnableUser(u) {
@@ -365,8 +351,8 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 	data["whitelist_until"] = u.WhitelistUntil
 	data["pending"] = u.PendingEmby && u.EmbyID == ""
 	data["user"] = publicUser(u)
-	data["expire_status"] = expireStatus(u.ExpiredAt)
-	data["expired_at"] = publicExpiryUnix(u.ExpiredAt)
+	data["expire_status"] = expireStatus(store.MembershipExpiry(u, time.Now().Unix()))
+	data["expired_at"] = publicExpiryUnix(store.MembershipExpiry(u, time.Now().Unix()))
 	data["role"] = u.Role
 	data["role_name"] = roleName(u.Role)
 	detail := map[string]any{

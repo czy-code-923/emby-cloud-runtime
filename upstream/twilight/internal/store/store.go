@@ -5496,6 +5496,9 @@ func (s *Store) ConsumeRegCodeAndUpdateUser(code string, uid, telegramID int64, 
 		if u.Role == RoleAdmin {
 			return fmt.Errorf("管理员不能核销注册或续期码，请由后台直接管理媒体账号")
 		}
+		if r.Type == 2 && r.ServiceID == "" && OrdinaryMembershipPermanent(u) {
+			return ErrConflict
+		}
 		servicePending := r.ServiceID != "" && u.PendingEmby && u.MainMembershipMissing
 		if r.Type == 2 && !servicePending && (strings.TrimSpace(u.EmbyID) == "" || u.PendingEmby || r.ServiceID == "" && u.MainMembershipMissing) {
 			return ErrEmbyRequired
@@ -5564,8 +5567,8 @@ func (s *Store) consumableRegCodeLocked(code string, uid, telegramID, now int64)
 	}
 	if r.WhitelistAction != "" {
 		u, exists := s.state.Users[uid]
-		history := exists && (u.Role == RoleWhitelist || u.WhitelistUntil > 0)
-		if exists && (u.Role == RoleAdmin || u.Role == RoleWhitelist && u.WhitelistUntil == 0) || r.WhitelistAction == "register" && history || r.WhitelistAction == "renew" && (!history || u.EmbyID == "") {
+		history := exists && s.whitelistHistoryLocked(u)
+		if exists && (u.Role == RoleAdmin || u.Role == RoleWhitelist && u.WhitelistUntil == 0) || r.WhitelistAction == "register" && history || r.WhitelistAction == "renew" && (!history || u.EmbyID == "" && !u.PendingEmby) {
 			return RegCode{}, ErrConflict
 		}
 	}

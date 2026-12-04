@@ -6931,12 +6931,12 @@ func TestRegisterCodeCapacityExcludesCodeBeingConsumedAndRejectsBoundUser(t *tes
 	req = req.WithContext(context.WithValue(req.Context(), principalKey, principal{User: bound}))
 	rr = httptest.NewRecorder()
 	app.handleUseCode(rr, req, nil)
-	if rr.Code != http.StatusBadRequest {
-		t.Fatalf("Emby-bound user should not use whitelist code as registration entitlement, status=%d body=%s", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusOK {
+		t.Fatalf("Emby-bound user must be able to upgrade with whitelist code, status=%d body=%s", rr.Code, rr.Body.String())
 	}
 	reg, _ = app.store().RegCode("VIP-BOUND")
-	if reg.UseCount != 0 {
-		t.Fatalf("rejected whitelist code was consumed: %#v", reg)
+	if reg.UseCount != 1 {
+		t.Fatalf("whitelist upgrade code was not consumed once: %#v", reg)
 	}
 
 	parent, err := app.store().CreateUser(store.User{Username: "invite-parent-bound-check", Role: store.RoleNormal, Active: true, EmbyID: "emby-parent", ExpiredAt: time.Now().AddDate(0, 0, 30).Unix()})

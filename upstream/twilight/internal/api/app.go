@@ -1856,6 +1856,7 @@ func publicUser(u store.User) map[string]any {
 // time.Now，公共字段本身不依赖时间，真正的耗时在 adminUserActionState 与
 // expireStatus 的 now 比较；列表页一页渲染 N 行时复用同一 now，避免每行系统调用。
 func publicUserAt(u store.User, now int64) map[string]any {
+	u = effectiveMemberAt(u, now)
 	return map[string]any{
 		"media_max_devices": u.MediaMaxDevices, "media_max_streams": u.MediaMaxStreams, "security_code_set": u.SecurityCodeHash != "",
 		"uid":               u.UID,
@@ -1867,8 +1868,10 @@ func publicUserAt(u store.User, now int64) map[string]any {
 		"role":              u.Role,
 		"role_name":         roleName(u.Role),
 		"active":            u.Active,
-		"expire_status":     expireStatusAt(u.ExpiredAt, now),
-		"expired_at":        publicExpiryUnix(u.ExpiredAt),
+		"expire_status":     expireStatusAt(store.MembershipExpiry(u, now), now),
+		"expired_at":        publicExpiryUnix(store.MembershipExpiry(u, now)),
+		"main_expired_at":   publicExpiryUnix(u.ExpiredAt),
+		"whitelist_until":   u.WhitelistUntil,
 		"emby_id":           u.EmbyID,
 		"emby_username":     u.EmbyUsername,
 		"emby_bound":        u.EmbyID != "",

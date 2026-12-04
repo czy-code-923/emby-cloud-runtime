@@ -37,7 +37,7 @@ func (s *Store) ShopRefundPreview(id string) map[string]any {
 		sourceID = "code:" + o.CodeKey
 	}
 	v, ok := s.state.Finance.Sources[sourceID]
-	if !ok || v.RevokedAt > 0 || (v.ServiceID == "" && u.ExpiredAt < 0) {
+	if !ok || v.RevokedAt > 0 || (v.ServiceID == "" && o.Product.Kind != 3 && u.ExpiredAt < 0) {
 		return out
 	}
 	if v.ServiceID != "" {
@@ -64,6 +64,15 @@ func (s *Store) ShopRefundPreview(id string) map[string]any {
 		}
 		return out
 	}
+	if o.Product.Kind == 3 && v.IndependentWhitelist {
+		if remaining, proven := s.whitelistRefundProjectionLocked(o, v, u, time.Now().Unix()); proven {
+			out["proven"] = true
+			out["remaining_seconds"] = remaining
+			out["result_whitelist_until"] = u.WhitelistUntil - remaining
+			out["hint"] = "仅撤回本订单未消费的白名单时长；保留普通影视和独立分区期限"
+		}
+		return out
+	}
 	if u.EmbyID == "" && u.PendingEmby && u.RegistrationCode == o.CodeKey {
 		out["proven"] = true
 		out["hint"] = "撤回此订单尚未开通的资格；保留核销历史"
@@ -71,7 +80,7 @@ func (s *Store) ShopRefundPreview(id string) map[string]any {
 	}
 	latest := v
 	for _, next := range s.state.Finance.Sources {
-		if next.UID == o.UID && next.ServiceID == v.ServiceID && next.RevokedAt == 0 && next.Sequence > latest.Sequence {
+		if next.UID == o.UID && next.ServiceID == v.ServiceID && !next.IndependentWhitelist && next.RevokedAt == 0 && next.Sequence > latest.Sequence {
 			latest = next
 		}
 	}

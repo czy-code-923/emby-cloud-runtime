@@ -20,6 +20,32 @@ type memberIdentity struct {
 	Included bool   `json:"included"`
 }
 
+func (a *App) memberExpiry(u store.User) int64 {
+	now := time.Now().Unix()
+	if store.FullMediaAccess(u, now) {
+		return store.MembershipExpiry(u, now)
+	}
+	end := store.MembershipExpiry(u, now)
+	if u.MainMembershipMissing {
+		end = u.WhitelistUntil
+	}
+	if end < 0 && !u.MainMembershipMissing {
+		return end
+	}
+	grants := a.store().ServiceGrants(u.UID)
+	for _, service := range a.store().Services().Items {
+		if !service.Enabled {
+			continue
+		}
+		if until := grants[service.ID]; until < 0 {
+			return -1
+		} else if until > end {
+			end = until
+		}
+	}
+	return end
+}
+
 func (a *App) memberIdentities(u store.User) []memberIdentity {
 	now := time.Now().Unix()
 	u = effectiveMember(u)

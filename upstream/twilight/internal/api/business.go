@@ -18,7 +18,7 @@ import (
 // 查询参数解析与夹取 helper 已迁到 params.go，避免每个 handler 各写一遍
 // ParseInt + 吞错误（详见该文件顶部说明）。
 
-const permanentExpiryUnix int64 = 253402214400
+const permanentExpiryUnix int64 = store.PermanentMembershipExpiry
 
 const (
 	registrationSourceRegCode       = "regcode"
@@ -895,10 +895,14 @@ func (a *App) previewCode(ctx context.Context, code string, user store.User) (ma
 			return nil, "", false
 		}
 		preview := codePreview("regcode", reg.Type, normalizeRegCodeDays(reg.Days), "")
+		if reg.Type == 3 && reg.ServiceID == "" {
+			preview["requires_emby_credentials"] = user.EmbyID == ""
+			preview["description"] = "白名单包含首次开通资格；已有 Emby 账号直接添加白名单权益，普通影视和独立分区分别计时"
+		}
 		if reg.WhitelistAction != "" {
 			preview["type_name"] = "白名单用户" + map[string]string{"register": "注册码", "renew": "续期码"}[reg.WhitelistAction]
 			preview["whitelist_action"] = reg.WhitelistAction
-			preview["description"] = "仅变更白名单观影身份，不授予后台管理员权限"
+			preview["description"] = "添加白名单观影权益，包含首次开通资格；各身份分别计时，不授予后台管理员权限"
 		}
 		if reg.ServiceID != "" {
 			preview["service_id"] = reg.ServiceID
