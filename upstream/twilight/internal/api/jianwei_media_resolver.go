@@ -70,8 +70,8 @@ func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusTooManyRequests {
-		w.Header().Set("Retry-After", "10")
-		fail(w, http.StatusTooManyRequests, "健康网盘的播放槽位已满，请稍后重试")
+		w.Header().Set("Retry-After", mediaResolverRetryAfter(resp.Header.Get("Retry-After")))
+		fail(w, http.StatusTooManyRequests, "共享播放槽位繁忙，后台下载会按播放优先让出，请稍后重试")
 		return true
 	}
 	if managed && resp.StatusCode == http.StatusFailedDependency {
@@ -122,4 +122,12 @@ func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.
 	w.Header().Set("X-JW-Delivery", "cloud-redirect")
 	http.Redirect(w, r, answer.URL, http.StatusFound)
 	return true
+}
+
+func mediaResolverRetryAfter(raw string) string {
+	seconds, err := strconv.Atoi(raw)
+	if err != nil || seconds < 1 || seconds > 30 {
+		return "10"
+	}
+	return strconv.Itoa(seconds)
 }

@@ -110,3 +110,31 @@ func TestJianweiCloudHeadCompatibilityNeverTransfersMediaBytes(t *testing.T) {
 		t.Fatal("metadata response must never satisfy video GET", out.Code)
 	}
 }
+
+func TestJianweiMediaResolverRetryAfterKeepsShortBoundedWait(t *testing.T) {
+	for _, tc := range []struct{ raw, want string }{{"2", "2"}, {"30", "30"}, {"", "10"}, {"0", "10"}, {"-1", "10"}, {"600", "10"}, {"not-a-number", "10"}} {
+		if got := mediaResolverRetryAfter(tc.raw); got != tc.want {
+			t.Fatalf("retry delay %q: got %q want %q", tc.raw, got, tc.want)
+		}
+	}
+	a := newTestApp(t)
+	native := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"Id": "66", "Path": "http://jianwei-scheduler:8090/internal/source/fixture/file.mkv?sig=private"})
+	}))
+	defer native.Close()
+	a.cfg().EmbyURL = native.URL
+	resolver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Retry-After", "2")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer resolver.Close()
+	t.Setenv("JW_MEDIA_RESOLVER_URL", resolver.URL)
+	t.Setenv("JW_MEDIA_RESOLVER_SECRET", strings.Repeat("x", 40))
+	uri, _ := url.Parse("/Videos/66/original.mkv")
+	req := httptest.NewRequest(http.MethodGet, uri.String(), nil)
+	req.Header.Set("X-Emby-Token", "fixture-token")
+	out := httptest.NewRecorder()
+	if !a.tryMediaResolver(out, req, uri, "user") || out.Code != 429 || out.Header().Get("Retry-After") != "2" {
+		t.Fatal("foreground wait was replaced or fell back to byte proxy", out.Code, out.Header())
+	}
+}

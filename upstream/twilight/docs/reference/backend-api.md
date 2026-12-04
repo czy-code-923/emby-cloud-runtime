@@ -2149,3 +2149,7 @@ V2 签到资源为 `GET /api/v2/signin/summary`、`POST /api/v2/signin`、`POST 
 ### v0.19 后台检索与记录管理
 
 GET /api/v2/admin/settings-index只返回配置标签、说明与定位链接及注册容量摘要（管理员鉴权，不含配置值）。GET /api/v2/admin/records/{scheduler|drafts|runtime|orders}返回有界脱敏历史，DELETE /api/v2/admin/records/{kind}/{id}需要record-delete意图、当前管理员密码和revision摘要；运行/调度检查点/可回滚配置/活动交易受保护。orders为管理员归档，保留真实业务数据。POST /api/v2/admin/telegram/promotion/example需要promotion-example意图，只向当前绑定管理员的Bot私聊发送示例。promotion ID与内容摘要存于用户字段，关闭配置撤下已有推广消息，不广播。
+
+### 云媒体播放等待
+
+媒体网关在后台下载让出共享槽位或容量暂满时可返回429。用户系统仅在完成用户、线路、媒体库、设备与同播检查后调用它，转发有效范围1–30秒的Retry-After，缺失或无效用10秒。此兼容适用于所有配置的播放线路与用户，不缓存跨用户的鉴权结果，也不把限流降级为Emby视频字节代理。
