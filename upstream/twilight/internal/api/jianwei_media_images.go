@@ -219,6 +219,22 @@ func (a *App) signMediaImages(r *http.Request, uri *url.URL, data any) {
 					}
 				}
 			}
+			// People summaries use Type=Actor/Director and PrimaryImageTag rather
+			// than the Person detail DTO's ImageTags. Sign the standard field too.
+			if people, ok := x["People"].([]any); ok {
+				for _, value := range people {
+					person, ok := value.(map[string]any)
+					if !ok {
+						continue
+					}
+					pid, native := asString(person["Id"]), asString(person["PrimaryImageTag"])
+					if mediaID(pid) && native != "" {
+						tag := a.imageCapabilityTag(token, device, host, "/items/"+strings.ToLower(pid)+"/images/primary", native)
+						person["PrimaryImageTag"] = tag
+						person["ImageTags"] = map[string]any{"Primary": tag}
+					}
+				}
+			}
 			for _, key := range []string{"Items", "SearchHints"} {
 				if child, ok := x[key]; ok {
 					walk(child)

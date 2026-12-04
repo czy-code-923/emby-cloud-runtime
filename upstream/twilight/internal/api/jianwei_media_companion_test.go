@@ -81,6 +81,32 @@ func TestMediaImageCapabilitiesCoverSeasonsAndMusicWithoutSigningUsers(t *testin
 	}
 }
 
+func TestMediaActorSummaryImagesHaveStandardBoundCapabilities(t *testing.T) {
+	a := newTestApp(t)
+	a.cfg().BotInternalSecret = "fixture-actor-secret-at-least-32-characters"
+	uri, _ := url.Parse("/Items/61")
+	r := httptest.NewRequest(http.MethodGet, uri.String(), nil)
+	r.Header.Set("X-Emby-Token", "fixture-native-token")
+	r.Header.Set("X-Emby-Device-Id", "phone")
+	r.Header.Set("X-JW-Host", "ordinary.example")
+	person := map[string]any{"Id": "123", "Type": "Actor", "Name": "演员", "PrimaryImageTag": "native-person"}
+	a.signMediaImages(r, uri, map[string]any{"Id": "61", "Type": "Series", "People": []any{person}})
+	tag := asString(person["PrimaryImageTag"])
+	if tag == "native-person" || person["ImageTags"].(map[string]any)["Primary"] != tag {
+		t.Fatal("actor image not normalized")
+	}
+	imageURI, _ := url.Parse("/Items/123/Images/Primary?tag=" + url.QueryEscape(tag))
+	request := httptest.NewRequest(http.MethodHead, imageURI.String(), nil)
+	request.Header.Set("X-JW-Host", "ordinary.example")
+	if native, err := a.restoreImageCapability(request, imageURI); err != nil || native != "native-person" {
+		t.Fatal("actor capability failed", err)
+	}
+	request.Header.Set("X-JW-Host", "other.example")
+	if _, err := a.restoreImageCapability(request, imageURI); err == nil {
+		t.Fatal("actor image crossed playback line")
+	}
+}
+
 func TestMiniMediaManagerAllowsDailyActionsOnly(t *testing.T) {
 	for _, tc := range []struct {
 		method, path string
