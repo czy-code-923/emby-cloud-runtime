@@ -207,6 +207,10 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 		}
 		expiredBefore = u.ExpiredAt
 		hadMainMembership := !u.MainMembershipMissing && (u.EmbyID != "" || u.PendingEmby)
+		// Pending ordinary activation and pending whitelist duration are separate
+		// clocks too. Redeeming another code must not discard prepaid white days.
+		pendingWhiteDays := u.PendingEmbyDays
+		hadPendingWhite := u.EmbyID == "" && u.PendingEmby && u.Role == store.RoleWhitelist && pendingWhiteDays != nil
 		if source == "regcode" && reg.Type == 2 {
 			if err := validateSelfServiceRenewalTarget(*u); err != nil {
 				return err
@@ -243,7 +247,11 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 				}
 				u.PendingEmby = u.EmbyID == ""
 				if u.PendingEmby {
-					u.PendingEmbyDays = &days
+					if hadPendingWhite {
+						u.PendingEmbyDays = pendingWhiteDays
+					} else {
+						u.PendingEmbyDays = &days
+					}
 				} else {
 					u.PendingEmbyDays = nil
 				}
@@ -268,8 +276,12 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 					u.WhitelistUntil = whiteBase + int64(days)*86400
 				}
 				if u.EmbyID == "" {
+					pendingDays := days
+					if hadPendingWhite && days > 0 && *pendingWhiteDays > 0 {
+						pendingDays += *pendingWhiteDays
+					}
 					u.PendingEmby = true
-					u.PendingEmbyDays = &days
+					u.PendingEmbyDays = &pendingDays
 				}
 			}
 		}
@@ -277,7 +289,11 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 			u.EmbyUsername = firstNonEmpty(stringValue(payload, "emby_username"), u.Username)
 			if u.EmbyID == "" {
 				u.PendingEmby = true
-				u.PendingEmbyDays = &days
+				if hadPendingWhite {
+					u.PendingEmbyDays = pendingWhiteDays
+				} else {
+					u.PendingEmbyDays = &days
+				}
 			}
 		}
 		if source == "invite" {

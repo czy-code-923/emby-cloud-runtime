@@ -23,6 +23,60 @@ func redeemWhiteFixture(t *testing.T, a *App, u store.User, code string) *httpte
 	return w
 }
 
+func TestJianweiWhitelistPendingRenewalKeepsBothPrepaidClocks(t *testing.T) {
+	a := newTestApp(t)
+	a.cfg().RateLimitEnabled = false
+	u, err := a.store().CreateUser(store.User{Username: "white-pending-clocks", Role: store.RoleNormal, Active: true, ExpiredAt: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range []store.RegCode{
+		{Code: "white-pending-open", Type: 3, WhitelistAction: "register", Days: 30, Active: true, UseCountLimit: 1},
+		{Code: "white-pending-renew", Type: 3, WhitelistAction: "renew", Days: 20, Active: true, UseCountLimit: 1},
+		{Code: "white-pending-main", Type: 1, Days: 90, Active: true, UseCountLimit: 1},
+	} {
+		if err := a.store().UpsertRegCode(code); err != nil {
+			t.Fatal(err)
+		}
+		if w := redeemWhiteFixture(t, a, u, code.Code); w.Code != 200 {
+			t.Fatal(code.Code, w.Code, w.Body)
+		}
+		u, _ = a.store().User(u.UID)
+	}
+	if !u.PendingEmby || u.PendingEmbyDays == nil || *u.PendingEmbyDays != 50 || u.MainMembershipMissing {
+		t.Fatal("pending code replacement lost white or ordinary rights")
+	}
+	ordinaryEnd := u.ExpiredAt
+	bound := u
+	bound.EmbyID = "white-pending-native"
+	bound.PendingEmby = false
+	bound.PendingEmbyDays = nil
+	a.consumePendingEmbyEntitlementOnBind(&bound, u, 0)
+	if bound.ExpiredAt != ordinaryEnd || bound.WhitelistUntil < time.Now().Unix()+50*86400-3 || bound.WhitelistUntil > time.Now().Unix()+50*86400+3 {
+		t.Fatal("native activation mixed the two prepaid clocks")
+	}
+}
+
+func TestJianweiWhitelistOrdinaryPermanentDoesNotConsumeOrdinaryRenewal(t *testing.T) {
+	a := newTestApp(t)
+	a.cfg().RateLimitEnabled = false
+	u, err := a.store().CreateUser(store.User{Username: "ordinary-permanent-renew-guard", Role: store.RoleNormal, Active: true, EmbyID: "permanent-native", ExpiredAt: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = a.store().UpsertRegCode(store.RegCode{Code: "permanent-ordinary-renew", Type: 2, Days: 30, Active: true, UseCountLimit: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if w := redeemWhiteFixture(t, a, u, "permanent-ordinary-renew"); w.Code != 409 {
+		t.Fatal(w.Code, w.Body)
+	}
+	after, _ := a.store().User(u.UID)
+	code, _ := a.store().RegCode("permanent-ordinary-renew")
+	if after.ExpiredAt != -1 || code.UseCount != 0 {
+		t.Fatal("permanent membership or unused code changed")
+	}
+}
+
 func TestJianweiWhitelistNativeAccountStartsWithoutOrdinaryGrant(t *testing.T) {
 	a := newTestApp(t)
 	a.cfg().RateLimitEnabled = false

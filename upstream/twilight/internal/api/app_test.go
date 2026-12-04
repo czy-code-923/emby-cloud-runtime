@@ -6899,7 +6899,7 @@ func TestRegisterCodeCapacityExcludesCodeBeingConsumedAndRejectsBoundUser(t *tes
 		t.Fatalf("register code should consume its own reserved capacity slot, status=%d body=%s", rr.Code, rr.Body.String())
 	}
 
-	bound, err := app.store().CreateUser(store.User{Username: "bound-user", Role: store.RoleNormal, Active: true, EmbyID: "emby-bound"})
+	bound, err := app.store().CreateUser(store.User{Username: "bound-user", Role: store.RoleNormal, Active: true, EmbyID: "emby-bound", ExpiredAt: time.Now().AddDate(0, 0, 30).Unix()})
 	if err != nil {
 		t.Fatal(err)
 	}
