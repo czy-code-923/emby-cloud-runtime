@@ -79,6 +79,8 @@ func miniMediaOperationAllowed(method, path string) bool {
 			return len(parts) == 3 && parts[2] == "status"
 		case "cloud":
 			return len(parts) == 3 && parts[2] == "browse"
+		case "shares":
+			return len(parts) == 3 && parts[2] == "accounts"
 		}
 		return false
 	}
@@ -95,6 +97,8 @@ func miniMediaOperationAllowed(method, path string) bool {
 		return false
 	}
 	switch section {
+	case "shares":
+		return len(parts) == 2 || len(parts) == 4 && parts[3] == "resolve"
 	case "batch":
 		return len(parts) == 3 && (parts[2] == "jobs" || parts[2] == "subscriptions" || parts[2] == "operations")
 	case "search":
