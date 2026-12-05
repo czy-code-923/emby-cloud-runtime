@@ -180,7 +180,9 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 	}
 	if p.UID > 0 {
 		token, _, _ := mediaAuthFields(r, uri)
-		if a.rewriteMixedLibraryQuery(w, r, uri, proxyUser.EmbyID, token, scope) { return }
+		if a.rewriteMixedLibraryQuery(w, r, uri, proxyUser.EmbyID, token, scope) {
+			return
+		}
 	}
 	report := a.authenticatedPlaybackReport(r, uri, p.UID)
 	if p.UID > 0 && ((r.Method == http.MethodGet || r.Method == http.MethodHead) && mediaDirectItem(uri) != "" || report != nil && !report.Stopped) {
