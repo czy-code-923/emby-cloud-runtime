@@ -178,6 +178,10 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 			return
 		}
 	}
+	if p.UID > 0 {
+		token, _, _ := mediaAuthFields(r, uri)
+		if a.rewriteMixedLibraryQuery(w, r, uri, proxyUser.EmbyID, token, scope) { return }
+	}
 	report := a.authenticatedPlaybackReport(r, uri, p.UID)
 	if p.UID > 0 && ((r.Method == http.MethodGet || r.Method == http.MethodHead) && mediaDirectItem(uri) != "" || report != nil && !report.Stopped) {
 		item := mediaDirectItem(uri)
@@ -276,6 +280,11 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 				requested = itemParts[1]
 			}
 			a.enrichCompanionMedia(r.Context(), data, requested)
+			if strings.HasSuffix(path, "/views") {
+				token, _, _ := mediaAuthFields(r, uri)
+				a.rememberMixedLibraries(r, proxyUser.EmbyID, token, data)
+			}
+			projectMixedLibraryViews(data)
 			if strings.HasSuffix(path, "/views") || path == "/library/mediafolders" {
 				orderMediaLibraries(data)
 			}

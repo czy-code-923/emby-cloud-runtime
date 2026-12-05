@@ -75,7 +75,9 @@ func (a *App) handleAdminPlaybackRoutes(w http.ResponseWriter, r *http.Request, 
 	for _, f := range folders {
 		if id := asString(f["ItemId"]); id != "" {
 			valid[id] = true
-			libraries = append(libraries, map[string]string{"id": id, "name": asString(f["Name"]), "type": asString(f["CollectionType"])})
+			kind := asString(f["CollectionType"])
+			if kind == "" { kind = "mixed" }
+			libraries = append(libraries, map[string]string{"id": id, "name": asString(f["Name"]), "type": kind})
 		}
 	}
 	if r.Method == http.MethodPut {
@@ -118,6 +120,14 @@ func (a *App) handleAdminPlaybackRoutes(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	state := a.store().PlaybackRoutes()
+	// Keep stale references visible and removable in the selector. Never turn
+	// a deleted selected root into an unrestricted route or silently drop it.
+	if upstreamErr == nil {
+		seenMissing := map[string]bool{}
+		for _, route := range state.Items { for _, id := range route.LibraryIDs {
+			if !valid[id] && !seenMissing[id] { seenMissing[id] = true; libraries = append(libraries, map[string]string{"id": id, "name": "未找到/已移除媒体库 · " + id, "type": "removed"}) }
+		} }
+	}
 	ok(w, "OK", map[string]any{"revision": state.Revision, "items": state.Items, "entries": a.playbackRouteEntries(), "libraries": libraries, "libraries_available": upstreamErr == nil})
 }
 
