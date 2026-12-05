@@ -12,6 +12,9 @@ import (
 )
 
 func (a *App) handleMediaSearch(w http.ResponseWriter, r *http.Request, params Params) {
+	if a.requireMediaRequestAccess(w, r) {
+		return
+	}
 	if a.memberCooldown(w, r, "metadata-search", 5) {
 		return
 	}
@@ -49,6 +52,9 @@ func (a *App) handleMediaSearch(w http.ResponseWriter, r *http.Request, params P
 }
 
 func (a *App) handleMediaDetail(w http.ResponseWriter, r *http.Request, params Params) {
+	if a.requireMediaRequestAccess(w, r) {
+		return
+	}
 	id := firstNonEmpty(params["media_id"], params["tmdb_id"], params["bgm_id"], r.URL.Query().Get("media_id"))
 	if id == "" {
 		id = r.URL.Query().Get("id")
@@ -75,7 +81,7 @@ const mediaInventoryRateLimitPerMinute = 30
 
 // guardMediaInventory 统一检查求片开关与每用户限流；返回 true 表示已写出错误响应。
 func (a *App) guardMediaInventory(w http.ResponseWriter, r *http.Request) bool {
-	if a.requireMediaRequestEnabled(w) {
+	if a.requireMediaRequestAccess(w, r) {
 		return true
 	}
 	uid := strconv.FormatInt(current(r).User.UID, 10)
@@ -146,7 +152,7 @@ func (a *App) handleInventorySearch(w http.ResponseWriter, r *http.Request, _ Pa
 }
 
 func (a *App) handleCreateMediaRequest(w http.ResponseWriter, r *http.Request, _ Params) {
-	if a.requireMediaRequestEnabled(w) {
+	if a.requireMediaRequestAccess(w, r) {
 		return
 	}
 	p := current(r)

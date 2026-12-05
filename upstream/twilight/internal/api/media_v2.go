@@ -21,6 +21,9 @@ type v2MediaRequestListResponse struct {
 }
 
 func (a *App) handleV2MediaSearch(w http.ResponseWriter, r *http.Request, params Params) {
+	if a.requireMediaRequestAccess(w, r) {
+		return
+	}
 	if a.memberCooldown(w, r, "metadata-search", 5) {
 		return
 	}
@@ -53,6 +56,9 @@ func (a *App) handleV2MediaSearch(w http.ResponseWriter, r *http.Request, params
 }
 
 func (a *App) handleV2MediaDetail(w http.ResponseWriter, r *http.Request, params Params) {
+	if a.requireMediaRequestAccess(w, r) {
+		return
+	}
 	id := firstNonEmpty(params["media_id"], params["tmdb_id"], params["bgm_id"], r.URL.Query().Get("media_id"), r.URL.Query().Get("id"))
 	if !isPositiveNumericID(id) {
 		failWithCode(w, http.StatusBadRequest, ErrMediaRequestPayloadEmpty, "媒体编号无效")

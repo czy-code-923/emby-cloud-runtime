@@ -203,7 +203,7 @@ func (a *App) handleMediaWorkerInfo(w http.ResponseWriter, r *http.Request, _ Pa
 		return
 	}
 	key := current(r).APIKey
-	ok(w, "OK", map[string]any{"id": key.ID, "expires_at": key.ExpiredAt, "permissions": key.Permissions, "renewal_requires_password": true, "head_metadata": true, "request_stages": []string{"waiting", "searching", "downloading", "importing", "completed", "failed", "cancelled"}, "request_limits": map[string]any{"user_active": a.cfg().MaxConcurrentRequestsPerUser, "user_daily": a.cfg().MediaRequestDailyLimit, "global_active": a.cfg().MaxConcurrentRequestsGlobal}})
+	ok(w, "OK", map[string]any{"id": key.ID, "expires_at": key.ExpiredAt, "permissions": key.Permissions, "renewal_requires_password": true, "head_metadata": true, "request_stages": []string{"waiting", "searching", "downloading", "importing", "completed", "failed", "cancelled"}, "request_limits": map[string]any{"user_active": a.cfg().MaxConcurrentRequestsPerUser, "user_daily": a.cfg().MediaRequestDailyLimit, "global_active": a.cfg().MaxConcurrentRequestsGlobal, "whitelist_only": a.cfg().MediaRequestWhitelistOnly}})
 }
 
 // Renewal is an explicit administrator operation. A stolen worker token alone
@@ -258,7 +258,7 @@ func (a *App) runMediaRequestNotices(ctx context.Context) {
 }
 
 func (a *App) handleMemberRequestSearch(w http.ResponseWriter, r *http.Request, p Params) {
-	if a.requireMediaRequestEnabled(w) {
+	if a.requireMediaRequestAccess(w, r) {
 		return
 	}
 	if !a.allowRate(r.Context(), rateKey("member-request-search:", current(r).User.UID), 15, time.Minute) {

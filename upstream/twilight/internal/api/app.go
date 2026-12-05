@@ -666,7 +666,7 @@ func liveAppliedConfigFields(previous, next config.Config) []string {
 	if previous.AllowPendingRegister != next.AllowPendingRegister {
 		add("allow_pending_register")
 	}
-	if previous.MediaRequestEnabled != next.MediaRequestEnabled {
+	if previous.MediaRequestEnabled != next.MediaRequestEnabled || previous.MediaRequestWhitelistOnly != next.MediaRequestWhitelistOnly {
 		add("media_request_enabled")
 	}
 	if previous.SigninEnabled != next.SigninEnabled {

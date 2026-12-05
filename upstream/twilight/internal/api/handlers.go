@@ -1556,6 +1556,7 @@ func (a *App) handleSystemInfo(w http.ResponseWriter, r *http.Request, _ Params)
 			"bangumi_sync":                  cfg.BangumiEnabled,
 			"bangumi_manage":                cfg.BangumiManageEnabled,
 			"media_request":                 cfg.MediaRequestEnabled,
+			"media_request_whitelist_only":  cfg.MediaRequestWhitelistOnly,
 			"signin":                        cfg.SigninEnabled,
 			"invite":                        cfg.InviteEnabled,
 			"email_enabled":                 emailConfigured(cfg),

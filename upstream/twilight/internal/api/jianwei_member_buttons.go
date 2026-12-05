@@ -349,8 +349,10 @@ func (a *App) telegramDeviceButtons(ctx context.Context, c telegramCommandCtx) {
 }
 func init() {
 	telegramCommandRegistry["/request_new"] = telegramCommandSpec{name: "request_new", label: "/request_new", description: "填写求片", category: "user", private: true, handler: func(a *App, ctx context.Context, c telegramCommandCtx) {
-		if a.cfg().MediaRequestEnabled {
+		if a.mediaRequestAllowedTelegram(c.FromID) {
 			a.beginMemberInput(ctx, c, "/request", "", "请输入片名，可附年份或季数。")
+		} else {
+			a.memberSendButtons(ctx, c.ChatID, "求片仅对管理员与有效白名单用户开放。", nil)
 		}
 	}}
 	telegramCommandRegistry["/account_security"] = telegramCommandSpec{name: "account_security", label: "/account_security", description: "账户安全", category: "user", private: true, handler: func(a *App, ctx context.Context, c telegramCommandCtx) {

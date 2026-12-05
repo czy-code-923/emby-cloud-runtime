@@ -394,6 +394,10 @@ func (a *App) telegramMemberCommand(ctx context.Context, c telegramCommandCtx) {
 			handler = a.handleCreateInviteCode
 		}
 	case "/request":
+		if !a.mediaRequestAllowed(user) {
+			a.memberSendButtons(ctx, c.ChatID, "求片仅对管理员与有效白名单用户开放；已有请求仍会继续处理。", nil)
+			return
+		}
 		if len(c.Args) == 0 {
 			handler = a.handleMemberMediaRequests
 		} else {
@@ -507,7 +511,7 @@ func (a *App) telegramMemberCommand(ctx context.Context, c telegramCommandCtx) {
 	if success && c.Command == "/register" {
 		rows = append(rows, []map[string]any{{"text": "复制初始密码", "copy_text": map[string]string{"text": password}}, memberButton("我已保存，返回主面板", "/panel")})
 	}
-	if c.Command == "/request" && len(c.Args) == 0 && a.cfg().MediaRequestEnabled {
+	if c.Command == "/request" && len(c.Args) == 0 && a.mediaRequestAllowed(user) {
 		rows = append(rows, []map[string]any{memberButton("提交新的求片", "/request_new")})
 	}
 	if c.Command == "/invite" && len(c.Args) == 0 && a.cfg().InviteEnabled {

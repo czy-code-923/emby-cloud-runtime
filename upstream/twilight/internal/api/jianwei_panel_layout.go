@@ -124,7 +124,7 @@ func (a *App) telegramMemberMore(ctx context.Context, c telegramCommandCtx) {
 			break
 		}
 	}
-	if a.cfg().MediaRequestEnabled {
+	if a.mediaRequestAllowedTelegram(c.FromID) {
 		rows = append(rows, []map[string]any{memberButton("求片与进度", "/request")})
 	}
 	if a.cfg().InviteEnabled {

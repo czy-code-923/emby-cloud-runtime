@@ -349,6 +349,7 @@ type Config struct {
 	SystemUpdateIntervalHours         int
 	SystemUpdateTime                  string
 
+	MediaRequestWhitelistOnly    bool
 	MediaRequestEnabled          bool
 	MediaRequestDailyLimit       int
 	MaxConcurrentRequestsPerUser int
@@ -580,6 +581,7 @@ func loadConfig(path string, overrides bool) (Config, error) {
 	cfg.RegCodeRandomAlgorithm = reader.stringValue(cfg.RegCodeRandomAlgorithm, "SAR.regcode_random_algorithm", "Register.regcode_random_algorithm", "regcode_random_algorithm")
 	cfg.InviteCodeRandomAlgorithm = reader.stringValue(cfg.InviteCodeRandomAlgorithm, "SAR.invite_code_random_algorithm", "Register.invite_code_random_algorithm", "invite_code_random_algorithm")
 	cfg.MediaRequestEnabled = reader.boolValue(cfg.MediaRequestEnabled, "SAR.media_request_enabled", "Register.media_request_enabled", "media_request_enabled")
+	cfg.MediaRequestWhitelistOnly = reader.boolValue(cfg.MediaRequestWhitelistOnly, "SAR.media_request_whitelist_only")
 	cfg.MediaRequestDailyLimit = reader.intValue(5, "SAR.media_request_daily_limit")
 	cfg.MediaRequestDailyLimit = max(1, min(50, cfg.MediaRequestDailyLimit))
 	cfg.MaxConcurrentRequestsPerUser = reader.intValue(cfg.MaxConcurrentRequestsPerUser, "SAR.max_concurrent_requests_per_user", "Register.max_concurrent_requests_per_user", "max_concurrent_requests_per_user")
@@ -1196,6 +1198,9 @@ func applyEnv(cfg *Config) {
 	}
 	if v := firstNonEmpty(os.Getenv("TWILIGHT_INVITE_CODE_RANDOM_ALGORITHM"), os.Getenv("TWILIGHT_SAR_INVITE_CODE_RANDOM_ALGORITHM")); v != "" {
 		cfg.InviteCodeRandomAlgorithm = strings.TrimSpace(v)
+	}
+	if v := os.Getenv("TWILIGHT_MEDIA_REQUEST_WHITELIST_ONLY"); v != "" {
+		cfg.MediaRequestWhitelistOnly = boolValue(v, cfg.MediaRequestWhitelistOnly)
 	}
 	if v := os.Getenv("TWILIGHT_MEDIA_REQUEST_ENABLED"); v != "" {
 		cfg.MediaRequestEnabled = boolValue(v, cfg.MediaRequestEnabled)

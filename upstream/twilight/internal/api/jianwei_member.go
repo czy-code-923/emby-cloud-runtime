@@ -106,7 +106,7 @@ func (a *App) memberAccount(user store.User) map[string]any {
 		"email_enabled": emailConfigured(cfg), "email_verified": user.EmailVerified, "email_masked": maskEmail(user.Email),
 		"signin_enabled": cfg.SigninEnabled, "last_signin": si.LastSignin,
 		"can_register":   user.EmbyID == "" && (user.PendingEmby || cfg.EmbyDirectRegisterEnabled),
-		"invite_enabled": cfg.InviteEnabled, "requests_enabled": cfg.MediaRequestEnabled, "request_daily_limit": cfg.MediaRequestDailyLimit,
+		"invite_enabled": cfg.InviteEnabled, "requests_enabled": a.mediaRequestAllowed(user), "request_daily_limit": cfg.MediaRequestDailyLimit,
 		"promotions": cards, "promotion_interval": promotions.Interval, "banner_image": bannerImage, "shop_url": shop, "banner": banner, "banner_url": bannerURL,
 		"signin": a.signinPagePayload(user, 30), "role": user.Role, "security_code_set": user.SecurityCodeHash != "", "password_email_required": a.memberPasswordEmailRequired(user),
 		"viewing":             a.memberViewing(user.UID),
@@ -157,7 +157,7 @@ func (a *App) handleMemberInvite(w http.ResponseWriter, r *http.Request, _ Param
 
 func (a *App) handleMemberCreateRequest(w http.ResponseWriter, r *http.Request, p Params) {
 	// This narrow transport cannot request administrator inventory bypass.
-	if a.requireMediaRequestEnabled(w) {
+	if a.requireMediaRequestAccess(w, r) {
 		return
 	}
 	if !a.allowRate(r.Context(), rateKey("member-request:", strconv.FormatInt(current(r).User.UID, 10)), 5, time.Minute) {
@@ -171,7 +171,7 @@ func (a *App) handleMemberCreateRequest(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	clean := map[string]any{"title": title, "note": truncateString(stringValue(payload, "note"), 1000)}
-	for _, key := range []string{"source", "media_id", "media_type", "season", "year", "poster", "poster_url", "overview", "original_title"} {
+	for _, key := range []string{"source", "media_id", "media_type", "season", "episode_start", "episode_end", "year", "poster", "poster_url", "overview", "original_title"} {
 		if value, ok := payload[key]; ok {
 			clean[key] = value
 		}
