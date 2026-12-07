@@ -1,4 +1,16 @@
 {
+  "sale": {
+  "title": "限時特惠",
+  "enable": "啟用現金限時優惠",
+  "label": "活動名稱",
+  "price": "活動價格（元）",
+  "starts": "開始時間",
+  "ends": "結束時間",
+  "help": "按目前瀏覽器時區填寫。活動價必須低於原價；到期恢復原價。訂單建立後鎖價15分鐘，積分價格不變。",
+  "until": "距離結束",
+  "scheduled": "即將開始",
+  "original": "原價"
+},
   "telegramQR": {
     "idle": "準備登入",
     "imageAlt": "Telegram QR 碼",

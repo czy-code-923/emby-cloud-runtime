@@ -1,4 +1,16 @@
 {
+  "sale": {
+  "title": "限时特惠",
+  "enable": "启用现金限时优惠",
+  "label": "活动名称",
+  "price": "活动价格（元）",
+  "starts": "开始时间",
+  "ends": "结束时间",
+  "help": "按当前浏览器时区填写。活动价必须低于原价；开始时生效，到期恢复原价。订单创建后锁价15分钟，积分价格不变。",
+  "until": "距离结束",
+  "scheduled": "即将开始",
+  "original": "原价"
+},
   "telegramQR": {
     "idle": "准备登录",
     "imageAlt": "Telegram 二维码",

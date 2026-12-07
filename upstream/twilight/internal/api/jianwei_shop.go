@@ -77,6 +77,7 @@ func (a *App) shopMember(next HandlerFunc) HandlerFunc {
 func (a *App) handleShopCatalog(w http.ResponseWriter, r *http.Request, _ Params) {
 	w.Header().Set("Cache-Control", "no-store")
 	cfg := a.store().ShopConfiguration()
+	now, nextChange := time.Now().Unix(), int64(0)
 	products := []store.ShopProduct{}
 	identityTitles := map[string]string{}
 	for _, v := range cfg.Products {
@@ -105,7 +106,10 @@ func (a *App) handleShopCatalog(w http.ResponseWriter, r *http.Request, _ Params
 						continue
 					}
 				}
-				products = append(products, p)
+				products = append(products, store.PriceShopProduct(p, now))
+				if boundary := store.ShopSaleBoundary(p, now); boundary > 0 && (nextChange == 0 || boundary < nextChange) {
+					nextChange = boundary
+				}
 			}
 		}
 	}
@@ -113,7 +117,7 @@ func (a *App) handleShopCatalog(w http.ResponseWriter, r *http.Request, _ Params
 	if _, version, found := strings.Cut(a.publicServerIconURL(), "?"); found {
 		icon += "?" + version
 	}
-	ok(w, "OK", map[string]any{"enabled": cfg.Enabled, "revision": cfg.Revision, "products": products, "identity_titles": identityTitles, "brand": a.cfg().AppName, "icon": icon, "currency": "CNY", "channels": cfg.Channels, "default_channel": cfg.DefaultChannel, "donation_qr": cfg.DonationQR})
+	ok(w, "OK", map[string]any{"enabled": cfg.Enabled, "revision": cfg.Revision, "products": products, "server_time": now, "next_price_change": nextChange, "identity_titles": identityTitles, "brand": a.cfg().AppName, "icon": icon, "currency": "CNY", "channels": cfg.Channels, "default_channel": cfg.DefaultChannel, "donation_qr": cfg.DonationQR})
 }
 func (a *App) handleShopLogin(w http.ResponseWriter, r *http.Request, _ Params) {
 	if !a.shopIntent(w, r) {
@@ -236,7 +240,19 @@ func (a *App) handleShopOrderCreate(w http.ResponseWriter, r *http.Request, _ Pa
 		fail(w, 503, "下单暂不可用")
 		return
 	}
-	order, err := a.store().CreateShopOrder(u.UID, id, stringValue(body, "product_id"), stringValue(body, "request_key"), revision, a.cfg().EmbyUserLimit, a.cfg().EmbyDirectRegisterEnabled, stringValue(body, "channel_id"))
+	var expected *int64
+	if _, present := body["expected_price_cents"]; present {
+		value, valid := shopInteger(w, body, "expected_price_cents")
+		if !valid {
+			return
+		}
+		expected = &value
+	}
+	order, err := a.store().CreateShopOrderQuoted(u.UID, id, stringValue(body, "product_id"), stringValue(body, "request_key"), revision, a.cfg().EmbyUserLimit, a.cfg().EmbyDirectRegisterEnabled, stringValue(body, "channel_id"), expected)
+	if errors.Is(err, store.ErrShopPriceChanged) {
+		fail(w, 409, "商品价格已变化，请刷新后重新确认；未创建订单")
+		return
+	}
 	if statusFromError(w, err) {
 		return
 	}

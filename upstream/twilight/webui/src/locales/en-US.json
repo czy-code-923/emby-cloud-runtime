@@ -1,4 +1,16 @@
 {
+  "sale": {
+  "title": "Limited-time offer",
+  "enable": "Enable cash promotion",
+  "label": "Offer name",
+  "price": "Offer price (CNY)",
+  "starts": "Starts",
+  "ends": "Ends",
+  "help": "Times use your browser timezone. Offer price must be lower. Orders keep their quoted price for 15 minutes; point prices are unchanged.",
+  "until": "Ends in",
+  "scheduled": "Coming soon",
+  "original": "Original price"
+},
   "telegramQR": {
     "idle": "Ready to sign in",
     "imageAlt": "Telegram QR code",

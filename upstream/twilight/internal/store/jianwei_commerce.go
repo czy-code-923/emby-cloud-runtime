@@ -11,19 +11,22 @@ import (
 )
 
 type ShopProduct struct {
-	CatalogID       string `json:"catalog_id,omitempty"`
-	WhitelistAction string `json:"whitelist_action,omitempty"`
-	PointsEnabled   bool   `json:"points_enabled,omitempty"`
-	PointsPrice     int    `json:"points_price,omitempty"`
-	ServiceID       string `json:"service_id,omitempty"`
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	Kind            int    `json:"kind"` // 1 registration, 2 renewal. Whitelist is not sold implicitly.
-	Days            int    `json:"days"`
-	PriceCents      int64  `json:"price_cents"`
-	Enabled         bool   `json:"enabled"`
-	Stock           int    `json:"stock"` // -1 unlimited; otherwise includes pending reservations.
-	Recommendation  string `json:"recommendation,omitempty"`
+	Sale               ShopSale `json:"sale,omitempty"`
+	SaleActive         bool     `json:"sale_active,omitempty"`
+	OriginalPriceCents int64    `json:"original_price_cents,omitempty"`
+	CatalogID          string   `json:"catalog_id,omitempty"`
+	WhitelistAction    string   `json:"whitelist_action,omitempty"`
+	PointsEnabled      bool     `json:"points_enabled,omitempty"`
+	PointsPrice        int      `json:"points_price,omitempty"`
+	ServiceID          string   `json:"service_id,omitempty"`
+	ID                 string   `json:"id"`
+	Name               string   `json:"name"`
+	Kind               int      `json:"kind"` // 1 registration, 2 renewal. Whitelist is not sold implicitly.
+	Days               int      `json:"days"`
+	PriceCents         int64    `json:"price_cents"`
+	Enabled            bool     `json:"enabled"`
+	Stock              int      `json:"stock"` // -1 unlimited; otherwise includes pending reservations.
+	Recommendation     string   `json:"recommendation,omitempty"`
 }
 
 func ValidShopProductDays(p ShopProduct) bool {
@@ -136,6 +139,9 @@ func (s *Store) SaveShopConfiguration(settings ShopSettings, expected int64) err
 	ids := map[string]bool{}
 	readyProduct := false
 	for _, p := range settings.Products {
+		if !validShopSale(p) {
+			return ErrInvalid
+		}
 		if p.CatalogID != "" || !validProductCommerce(p) || p.ID == "" || len(p.ID) > 40 || ids[p.ID] || strings.TrimSpace(p.Name) == "" || len(p.Name) > 120 || len(p.Recommendation) > 720 || !ValidShopProductDays(p) || p.PriceCents < 0 || (p.Enabled && p.PriceCents < 1) || p.PriceCents > 10000000 || (p.Kind != 1 && p.Kind != 2 && p.Kind != 3) || p.Stock < -1 {
 			return ErrInvalid
 		}
@@ -229,6 +235,14 @@ func orderReserves(o ShopOrder, now int64) bool {
 	return o.CapacityReserved && (o.Status == "review" || o.Status == "hold" || (o.Status == "pending" && o.PayBefore > now))
 }
 func (s *Store) CreateShopOrder(uid int64, id, productID, requestKey string, revision int64, limit int, countActive bool, selectedChannel ...string) (ShopOrder, error) {
+	channel := ""
+	if len(selectedChannel) > 0 {
+		channel = selectedChannel[0]
+	}
+	return s.CreateShopOrderQuoted(uid, id, productID, requestKey, revision, limit, countActive, channel, nil)
+}
+
+func (s *Store) CreateShopOrderQuoted(uid int64, id, productID, requestKey string, revision int64, limit int, countActive bool, channel string, expectedPrice *int64) (ShopOrder, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var result ShopOrder
@@ -281,6 +295,10 @@ func (s *Store) CreateShopOrder(uid int64, id, productID, requestKey string, rev
 			}
 		}
 		now := time.Now().Unix()
+		product = PriceShopProduct(product, now)
+		if expectedPrice != nil && product.PriceCents != *expectedPrice {
+			return ErrShopPriceChanged
+		}
 		reserved, sold, pending := 0, 0, 0
 		for _, o := range s.state.ShopOrders {
 			active := orderReserves(o, now)
@@ -308,8 +326,8 @@ func (s *Store) CreateShopOrder(uid int64, id, productID, requestKey string, rev
 		result = ShopOrder{ID: id, UID: uid, Revision: 1, RequestKey: requestKey, Product: product, Channel: cfg.Channel, ReceivingAccount: cfg.ReceivingAccount, Instructions: cfg.Instructions, Status: "pending", CreatedAt: now, UpdatedAt: now, PayBefore: now + 900, CapacityReserved: true}
 		if len(cfg.Channels) > 0 {
 			target := cfg.DefaultChannel
-			if len(selectedChannel) > 0 && selectedChannel[0] != "" {
-				target = selectedChannel[0]
+			if channel != "" {
+				target = channel
 			}
 			found := false
 			for _, channel := range cfg.Channels {

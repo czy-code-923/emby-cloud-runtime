@@ -20,11 +20,13 @@ export default function ShopPage(){
  const keys=useRef(new Map<string,string>());
  const loadCatalog=useCallback(async(signal?:AbortSignal)=>{const r=await api.shopCatalog(signal);if(!r.success||!r.data)throw new Error(r.message);return r.data},[]);
  const catalog=useAsyncResource(loadCatalog,{throwOnError:false});
+ const refreshCatalog=catalog.execute, catalogData=catalog.data;
+ useEffect(()=>{const data=catalogData;if(!data?.next_price_change||!data.server_time)return;const timer=setTimeout(()=>{void refreshCatalog({throwOnError:false})},Math.min(2147483647,Math.max(100,(data.next_price_change-data.server_time)*1000+150)));return()=>clearTimeout(timer)},[catalogData,refreshCatalog]);
  const loadOrders=useCallback(async(signal?:AbortSignal)=>{const r=await api.shopOrders(page,signal);if(!r.success||!r.data)throw new Error(r.message);return r.data},[page]);
  const orders=useAsyncResource(loadOrders,{immediate:logged,throwOnError:false});
  async function run(task:()=>Promise<{success:boolean;message?:string}>){if(busy)return;setBusy(true);setNotice("");try{const r=await task();if(!r.success)throw new Error(r.message);setNotice(r.message||t("commerce.saved"));await orders.execute({throwOnError:false})}catch(e){setNotice(e instanceof Error?e.message:t("commerce.failed"))}finally{setBusy(false)}}
  async function login(e:FormEvent){e.preventDefault();if(busy)return;setBusy(true);setNotice("");try{const r=await api.shopLogin(code);if(!r.success)throw new Error(r.message);setCode("");setLogged(true);setPage(1)}catch(e){setNotice(e instanceof Error?e.message:t("commerce.failed"))}finally{setBusy(false)}}
- const purchase=(id:string,channel:string)=>run(async()=>{let key=keys.current.get(id);if(!key){key=crypto.randomUUID();keys.current.set(id,key)}const r=await api.shopCreate(id,catalog.data!.revision,key,channel);if(r.success)keys.current.delete(id);return r});
+ const purchase=(id:string,channel:string,price:number)=>run(async()=>{let key=keys.current.get(id);if(!key){key=crypto.randomUUID();keys.current.set(id,key)}const r=await api.shopCreate(id,catalog.data!.revision,key,channel,price);if(r.success)keys.current.delete(id);else await catalog.execute({throwOnError:false});return r});
  return <main className={s.page}><div className={s.wrap}>
   <ShopHero catalog={catalog.data}/>
   {(notice||catalog.error)&&<p role="status" className={s.notice}>{notice||catalog.error}</p>}
