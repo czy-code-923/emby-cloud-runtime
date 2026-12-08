@@ -26,7 +26,44 @@ func (a *App) playRankMetadata(ctx context.Context, media []store.PlaybackMediaR
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	return a.embyItemMetadata(ctx, ids)
+	metadata := a.embyItemMetadata(ctx, ids)
+	if groupBy != playRankGroupSeries {
+		return metadata
+	}
+	// A watched episode may later be removed while the series still exists.
+	// Resolve only unique exact series names, within the existing deadline and
+	// a small lookup budget. Never replace a poster with a fuzzy title match.
+	lookups := 0
+	for _, item := range media {
+		id := firstNonEmpty(item.RepresentativeItemID, item.ItemID)
+		if playRankPosterURL(item, groupBy, metadata) != "" || lookups >= 5 || ctx.Err() != nil {
+			continue
+		}
+		title := strings.TrimSpace(firstNonEmpty(item.SeriesName, item.Title))
+		if title == "" || !validEmbyItemID(id) {
+			continue
+		}
+		lookups++
+		rows, err := a.embySearchItems(ctx, title, []string{"Series"}, 0, 20)
+		if err != nil {
+			continue
+		}
+		var matched embyItemMetadata
+		count := 0
+		for _, row := range rows {
+			name, _ := row["Name"].(string)
+			kind, _ := row["Type"].(string)
+			seriesID, _ := row["Id"].(string)
+			if strings.EqualFold(strings.TrimSpace(name), title) && kind == "Series" && validEmbyItemID(seriesID) {
+				matched = embyItemMetadata{ID: seriesID, Name: name, Type: kind}
+				count++
+			}
+		}
+		if count == 1 {
+			metadata[id] = matched
+		}
+	}
+	return metadata
 }
 
 func playRankPosterURL(item store.PlaybackMediaRank, groupBy string, metadata map[string]embyItemMetadata) string {

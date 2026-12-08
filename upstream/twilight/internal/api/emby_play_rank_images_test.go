@@ -37,6 +37,41 @@ func TestPlayRankPosterUsesSeriesArtwork(t *testing.T) {
 	}
 }
 
+func TestPlayRankDeletedEpisodeKeepsOnlyUniqueSeriesPoster(t *testing.T) {
+	for _, ambiguous := range []bool{false, true} {
+		app := newTestApp(t)
+		calls := 0
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Query().Get("Ids") == "deleted" {
+				_, _ = w.Write([]byte(`{"Items":[]}`))
+				return
+			}
+			if r.URL.Query().Get("SearchTerm") != "仙逆" || r.URL.Query().Get("IncludeItemTypes") != "Series" || r.URL.Query().Get("Limit") != "20" {
+				t.Errorf("unbounded or unexpected lookup: %s", r.URL.String())
+			}
+			items := []map[string]string{{"Id": "61", "Name": "仙逆", "Type": "Series"}, {"Id": "other", "Name": "仙逆外传", "Type": "Series"}}
+			if ambiguous {
+				items = append(items, map[string]string{"Id": "other-season", "Name": "仙逆", "Type": "Series"})
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"Items": items})
+		}))
+		app.cfg().EmbyURL = server.URL
+		app.cfg().EmbyToken = "test-only"
+		item := store.PlaybackMediaRank{RepresentativeItemID: "deleted", Title: "仙逆"}
+		metadata := app.playRankMetadata(context.Background(), []store.PlaybackMediaRank{item}, playRankGroupSeries)
+		want := "/api/v2/emby/items/61/image"
+		if ambiguous {
+			want = ""
+		}
+		if got := playRankPosterURL(item, playRankGroupSeries, metadata); got != want || calls != 2 {
+			t.Fatalf("ambiguous=%v poster=%q want=%q calls=%d", ambiguous, got, want, calls)
+		}
+		server.Close()
+	}
+}
+
 func TestPlayRankAvatarRejectsExternalAndIdentifyingURLs(t *testing.T) {
 	const file = "0123456789abcdef.png"
 	if got := playRankAvatarURL("/api/v1/users/assets/avatar/" + file); got != "/api/v2/emby/play-rank/avatars/"+file {
