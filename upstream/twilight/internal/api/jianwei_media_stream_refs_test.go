@@ -141,3 +141,42 @@ func TestJianweiMediaResolverRetryAfterKeepsShortBoundedWait(t *testing.T) {
 		t.Fatal("foreground wait was replaced or fell back to byte proxy", out.Code, out.Header())
 	}
 }
+
+func TestJianweiAudioCloudReferenceUsesTheSameSubjectAndResolver(t *testing.T) {
+	a := newTestApp(t)
+	a.cfg().BotInternalSecret = strings.Repeat("fixture-audio-secret", 3)
+	uri, _ := url.Parse("/Users/user/Items/66")
+	req := httptest.NewRequest("GET", uri.String(), nil)
+	req.Header.Set("X-JW-Host", "ordinary.example")
+	req.Header.Set("X-Emby-Token", "fixture-audio-token")
+	source := map[string]any{"Id": "native-source", "Container": "mp3", "Path": "http://jianwei-scheduler:8090/internal/source/fixture/song.mp3?sig=private"}
+	a.projectCompanionStreamPaths(req, uri, map[string]any{"Id": "66", "Type": "Audio", "MediaSources": []any{source}}, "")
+	u, _ := url.Parse(asString(source["Path"]))
+	if u.Path != "/Audio/66/stream.mp3" || mediaDirectItem(u) != "66" {
+		t.Fatal("music bypassed managed audio route")
+	}
+	r := httptest.NewRequest("GET", u.RequestURI(), nil)
+	r.Header.Set("X-JW-Host", "ordinary.example")
+	if err := a.restoreStreamReference(r, u); err != nil || r.Header.Get("X-Emby-Token") != "fixture-audio-token" {
+		t.Fatal("music reference lost the existing user subject", err)
+	}
+	for _, path := range []string{"/Audio/66/master.m3u8", "/Audio/66/stream.m3u8", "/Audio/66/stream.mp3/extra", "/Audio/not-an-id/stream.mp3"} {
+		target, _ := url.Parse(path)
+		if mediaDirectItem(target) != "" {
+			t.Fatal("audio route whitelist accepted", path)
+		}
+	}
+	native := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"Id": "66", "Type": "Audio", "MediaSources": []any{map[string]any{"Id": "native-source", "Path": "http://jianwei-scheduler:8090/internal/source/fixture/song.mp3?sig=private"}}})
+	}))
+	defer native.Close()
+	a.cfg().EmbyURL = native.URL
+	resolver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(503) }))
+	defer resolver.Close()
+	t.Setenv("JW_MEDIA_RESOLVER_URL", resolver.URL)
+	t.Setenv("JW_MEDIA_RESOLVER_SECRET", strings.Repeat("x", 40))
+	out := httptest.NewRecorder()
+	if !a.tryMediaResolver(out, r, u, "user") || out.Code != 503 {
+		t.Fatal("managed music failure bypassed the account pool", out.Code)
+	}
+}

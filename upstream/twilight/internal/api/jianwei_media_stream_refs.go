@@ -35,7 +35,7 @@ func mediaDirectItem(uri *url.URL) string {
 	if parts[0] == "items" && parts[2] == "download" {
 		return parts[1]
 	}
-	if parts[0] != "videos" {
+	if parts[0] != "videos" && parts[0] != "audio" {
 		return ""
 	}
 	for _, name := range []string{"stream", "original"} {
@@ -51,7 +51,7 @@ func mediaDirectItem(uri *url.URL) string {
 	return ""
 }
 
-func (a *App) streamReferenceURL(r *http.Request, uri *url.URL, id, source, extension string) string {
+func (a *App) streamReferenceURL(r *http.Request, uri *url.URL, id, source, extension string, audio bool) string {
 	token, device, _ := mediaAuthFields(r, uri)
 	if token == "" || !mediaID(id) || source == "" {
 		return ""
@@ -70,6 +70,9 @@ func (a *App) streamReferenceURL(r *http.Request, uri *url.URL, id, source, exte
 		extension = "mkv"
 	}
 	path := "/Videos/" + id + "/stream." + strings.ToLower(extension)
+	if audio {
+		path = "/Audio/" + id + "/stream." + strings.ToLower(extension)
+	}
 	claim := mediaStreamReference{token, device, host, strings.ToLower(path), source, time.Now().Unix() + 6*3600}
 	raw, _ := json.Marshal(claim)
 	box, e := a.imageCipher()
@@ -138,7 +141,7 @@ func (a *App) projectCompanionStreamPaths(r *http.Request, uri *url.URL, data an
 			if sources, ok := x["MediaSources"].([]any); ok && mediaID(id) {
 				for _, entry := range sources {
 					if source, ok := entry.(map[string]any); ok && companionSourcePath(asString(source["Path"])) {
-						source["Path"] = a.streamReferenceURL(r, uri, id, asString(source["Id"]), asString(source["Container"]))
+						source["Path"] = a.streamReferenceURL(r, uri, id, asString(source["Id"]), asString(source["Container"]), strings.EqualFold(asString(x["Type"]), "Audio"))
 						// Clients must use the authorized public route, never a Docker probe URL.
 						delete(source, "ProbePath")
 						delete(source, "EncoderPath")
