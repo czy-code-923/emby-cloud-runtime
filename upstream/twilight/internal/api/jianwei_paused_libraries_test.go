@@ -18,6 +18,7 @@ func TestJianweiPausedLibrariesAlsoRestrictFullAccessWithoutChangingNativeOwner(
 	}))
 	defer native.Close()
 	a.cfg().EmbyURL = native.URL
+	a.cfg().EmbyToken = "fixture-native-admin-token"
 	a.cfg().EmbyDisabledLibraryIDs = []string{"52"}
 	user := store.User{Role: store.RoleAdmin, ExpiredAt: time.Now().Add(time.Hour).Unix()}
 	policy := map[string]any{"IsAdministrator": false, "EnableAllFolders": true}
