@@ -38,6 +38,12 @@ func mediaDirectItem(uri *url.URL) string {
 	if parts[0] != "videos" && parts[0] != "audio" {
 		return ""
 	}
+	// Music clients commonly use Universal even when the original codec is
+	// playable. Managed cloud audio still resolves to the verified original
+	// file; this does not enable Emby's transcoder or proxy its private STRM.
+	if parts[0] == "audio" && parts[2] == "universal" {
+		return parts[1]
+	}
 	for _, name := range []string{"stream", "original"} {
 		if parts[2] == name {
 			return parts[1]

@@ -264,9 +264,47 @@ func (a *App) servicePolicyStamp(u store.User) string {
 		}
 	}
 	sort.Strings(ids)
-	return fmt.Sprintf("%d:%d:%t:%t:%d:%s", cfg.Revision, u.Role, store.FullMediaAccess(u, time.Now().Unix()), u.MainMembershipMissing, a.store().PlaybackRoutes().Revision, strings.Join(ids, ","))
+	return fmt.Sprintf("%d:%d:%t:%t:%d:%s:%s", cfg.Revision, u.Role, store.FullMediaAccess(u, time.Now().Unix()), u.MainMembershipMissing, a.store().PlaybackRoutes().Revision, strings.Join(ids, ","), strings.Join(a.cfg().EmbyDisabledLibraryIDs, ","))
 }
 func (a *App) applyServiceLibraryPolicy(ctx context.Context, u store.User, policy map[string]any) error {
+	if err := a.applyActiveServiceLibraryPolicy(ctx, u, policy); err != nil {
+		return err
+	}
+	if len(a.cfg().EmbyDisabledLibraryIDs) == 0 || boolish(policy["IsAdministrator"]) {
+		return nil
+	}
+	var folders []map[string]any
+	if err := a.embyGet(ctx, "/Library/VirtualFolders", &folders); err != nil {
+		return err
+	}
+	disabled := map[string]bool{}
+	for _, id := range a.cfg().EmbyDisabledLibraryIDs {
+		disabled[id] = true
+	}
+	allowed := map[string]bool{}
+	switch ids := policy["EnabledFolders"].(type) {
+	case []string:
+		for _, id := range ids {
+			allowed[id] = true
+		}
+	case []any:
+		for _, id := range ids {
+			allowed[asString(id)] = true
+		}
+	}
+	ids := []string{}
+	for _, f := range folders {
+		id := asString(f["ItemId"])
+		guid := firstNonEmpty(asString(f["Guid"]), id)
+		if id != "" && !disabled[id] && !disabled[guid] && (boolish(policy["EnableAllFolders"]) || allowed[id] || allowed[guid]) {
+			ids = append(ids, guid)
+		}
+	}
+	policy["EnableAllFolders"] = false
+	policy["EnabledFolders"] = ids
+	return nil
+}
+func (a *App) applyActiveServiceLibraryPolicy(ctx context.Context, u store.User, policy map[string]any) error {
 	if store.FullMediaAccess(u, time.Now().Unix()) {
 		policy["EnableAllFolders"] = true
 		policy["EnabledFolders"] = []string{}

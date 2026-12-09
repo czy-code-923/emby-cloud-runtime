@@ -140,7 +140,7 @@ func (a *App) handleMediaGatewayAccess(w http.ResponseWriter, r *http.Request, _
 		fail(w, 400, "无效请求")
 		return
 	}
-	path := strings.ToLower(uri.Path)
+	path := strings.TrimSuffix(strings.ToLower(uri.Path), "/")
 	if strings.HasPrefix(path, "/emby/") {
 		path = strings.TrimPrefix(path, "/emby")
 	}
@@ -170,9 +170,9 @@ func (a *App) handleMediaGatewayAccess(w http.ResponseWriter, r *http.Request, _
 		}
 	}
 	// Anonymous clients need server discovery and password authentication only.
-	if path == "/system/info/public" || path == "/users/authenticatebyname" {
+	if path == "/system/info/public" || path == "/users/public" || path == "/users/authenticatebyname" {
 		method := r.Header.Get("X-JW-Method")
-		if (path == "/system/info/public" && method != http.MethodGet) || (path == "/users/authenticatebyname" && method != http.MethodPost) {
+		if (path != "/users/authenticatebyname" && method != http.MethodGet) || (path == "/users/authenticatebyname" && method != http.MethodPost) {
 			fail(w, 405, "请求方法不支持")
 			return
 		}

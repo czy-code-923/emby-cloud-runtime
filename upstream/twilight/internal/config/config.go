@@ -159,6 +159,7 @@ type Config struct {
 	// UserVisible 决定普通用户能否查看。排行榜只对已登录账号开放，没有任何匿名入口——
 	// 无账号访客不参与 Emby 数据，不能读取榜单。
 	BlockEmbyOfficialClients bool
+	EmbyDisabledLibraryIDs   []string
 	PlayRankPublishEnabled   bool
 	PlayRankPublishTarget    string
 	PlayRankPublishTime      string
@@ -488,6 +489,7 @@ func loadConfig(path string, overrides bool) (Config, error) {
 	cfg.EmbyToken = reader.stringValue(cfg.EmbyToken, "Emby.emby_token", "emby_token")
 	cfg.EmbyStatsEnabled = reader.boolValue(cfg.EmbyStatsEnabled, "Emby.emby_stats_enabled", "emby_stats_enabled")
 	cfg.BlockEmbyOfficialClients = reader.boolValue(cfg.BlockEmbyOfficialClients, "Emby.block_official_clients")
+	cfg.EmbyDisabledLibraryIDs = reader.stringListValue(cfg.EmbyDisabledLibraryIDs, "Emby.disabled_library_ids")
 	cfg.PlayRankPublishEnabled = reader.boolValue(cfg.PlayRankPublishEnabled, "Emby.play_rank_publish_enabled")
 	cfg.PlayRankPublishTarget = reader.stringValue(cfg.PlayRankPublishTarget, "Emby.play_rank_publish_target")
 	cfg.PlayRankPublishTime = reader.stringValue(cfg.PlayRankPublishTime, "Emby.play_rank_publish_time")

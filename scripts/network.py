@@ -316,7 +316,7 @@ class Network:
                 # Fixed upstreams and a secret injected by Compose; the public client
                 # can never choose the gateway identity or authentication target.
                 config+=''' route {
-  @management path /web /web/* /emby/web /emby/web/* /Users /Users/Public /emby/Users /emby/Users/Public /System/Configuration* /emby/System/Configuration* /Plugins* /emby/Plugins* /ScheduledTasks* /emby/ScheduledTasks* /swagger* /emby/swagger*
+  @management path /web /web/* /emby/web /emby/web/* /Users /emby/Users /System/Configuration* /emby/System/Configuration* /Plugins* /emby/Plugins* /ScheduledTasks* /emby/ScheduledTasks* /swagger* /emby/swagger*
   respond @management "Private administration entrance required" 403
   forward_auth 127.0.0.1:13000 {
    uri /api/v2/internal/emby-access
@@ -328,7 +328,7 @@ class Network:
    header_up X-JW-Method {http.request.method}
    header_up X-JW-Client-IP {client_ip}
   }
-  @client_login path /Users/AuthenticateByName /emby/Users/AuthenticateByName
+  @client_login path_regexp client_login (?i)^/(emby/)?users/authenticatebyname/?$
   handle @client_login {
    rewrite * /api/v2/internal/emby-login
    reverse_proxy 127.0.0.1:13000 {

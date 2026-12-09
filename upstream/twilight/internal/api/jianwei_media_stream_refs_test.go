@@ -166,6 +166,12 @@ func TestJianweiAudioCloudReferenceUsesTheSameSubjectAndResolver(t *testing.T) {
 			t.Fatal("audio route whitelist accepted", path)
 		}
 	}
+	for _, path := range []string{"/Audio/66/universal", "/emby/audio/66/universal?AudioCodec=mp3&MaxStreamingBitrate=128000"} {
+		target, _ := url.Parse(path)
+		if mediaDirectItem(target) != "66" {
+			t.Fatal("universal audio did not use the guarded original-file resolver")
+		}
+	}
 	native := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"Id": "66", "Type": "Audio", "MediaSources": []any{map[string]any{"Id": "native-source", "Path": "http://jianwei-scheduler:8090/internal/source/fixture/song.mp3?sig=private"}}})
 	}))
@@ -178,5 +184,10 @@ func TestJianweiAudioCloudReferenceUsesTheSameSubjectAndResolver(t *testing.T) {
 	out := httptest.NewRecorder()
 	if !a.tryMediaResolver(out, r, u, "user") || out.Code != 503 {
 		t.Fatal("managed music failure bypassed the account pool", out.Code)
+	}
+	uri, _ = url.Parse("/Audio/66/universal?AudioCodec=mp3")
+	out = httptest.NewRecorder()
+	if !a.tryMediaResolver(out, r, uri, "user") || out.Code != 503 {
+		t.Fatal("universal audio fell back to native byte proxy")
 	}
 }

@@ -109,6 +109,14 @@ func (a *App) handleScopedMediaProxy(w http.ResponseWriter, r *http.Request, _ P
 		uri.RawQuery = q.Encode()
 	}
 	path := strings.TrimPrefix(strings.ToLower(uri.Path), "/emby")
+	if strings.TrimSuffix(path, "/") == "/users/public" && r.Method == http.MethodGet {
+		// Discovery clients may request public users before showing manual
+		// login. An empty list is protocol-compatible without exposing accounts.
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "private, no-store")
+		fmt.Fprint(w, `[]`)
+		return
+	}
 	for _, part := range strings.Split(path, "/") {
 		if part == "." || part == ".." {
 			fail(w, 400, "无效媒体路径")

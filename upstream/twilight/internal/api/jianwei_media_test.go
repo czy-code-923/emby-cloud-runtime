@@ -167,6 +167,9 @@ func TestJianweiGatewayAuthAndQuota(t *testing.T) {
 	if request(secret, "", "", "/System/Info/Public", "GET") != 204 {
 		t.Fatal("discovery rejected")
 	}
+	if request(secret, "", "", "/emby/users/public/", "GET") != 204 || request(secret, "", "", "/Users/Public", "POST") != 405 {
+		t.Fatal("private public-user discovery must allow GET only")
+	}
 	if request(secret, "", "", "/Users/AuthenticateByName", "GET") != 405 {
 		t.Fatal("invalid login method")
 	}
