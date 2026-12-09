@@ -160,7 +160,7 @@ func TestJianweiAudioCloudReferenceUsesTheSameSubjectAndResolver(t *testing.T) {
 	if err := a.restoreStreamReference(r, u); err != nil || r.Header.Get("X-Emby-Token") != "fixture-audio-token" {
 		t.Fatal("music reference lost the existing user subject", err)
 	}
-	for _, path := range []string{"/Audio/66/master.m3u8", "/Audio/66/stream.m3u8", "/Audio/66/stream.mp3/extra", "/Audio/not-an-id/stream.mp3"} {
+	for _, path := range []string{"/Audio/66/master.m3u8", "/Audio/66/stream.m3u8", "/Audio/66/stream.mp3/extra", "/Audio/invalid!id/stream.mp3"} {
 		target, _ := url.Parse(path)
 		if mediaDirectItem(target) != "" {
 			t.Fatal("audio route whitelist accepted", path)
