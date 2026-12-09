@@ -43,6 +43,7 @@ def clean_staging(state=Path('/var/lib/emby-cloud-updater'),version=None):
 
 def select(files,count,budget,protected=()):
     ordered=sorted(files,key=lambda x:x['name'],reverse=True)
+    if count==1:return ordered[1:]
     keep={x['name'] for x in ordered[:2]}|set(protected)
     used=sum(x['size'] for x in ordered if x['name'] in keep)
     for item in ordered:
@@ -58,7 +59,7 @@ def maintain(root,protect_latest=False,protect_file=None):
     if folder.is_symlink() or folder.resolve()!=root/'backups' or runtime.is_symlink():raise ValueError('Backup retention path is unsafe')
     if cfgpath.is_symlink():raise ValueError('Backup retention config is a symlink')
     cfg={'enabled':True,'keep_count':3,'budget_gib':16}|(json.loads(cfgpath.read_text()) if cfgpath.exists() else {})
-    if type(cfg['enabled']) is not bool or type(cfg['keep_count']) is not int or not 2<=cfg['keep_count']<=30 or type(cfg['budget_gib']) is not int or not 4<=cfg['budget_gib']<=500:raise ValueError('Invalid backup retention policy')
+    if type(cfg['enabled']) is not bool or type(cfg['keep_count']) is not int or not 1<=cfg['keep_count']<=30 or type(cfg['budget_gib']) is not int or not 4<=cfg['budget_gib']<=500:raise ValueError('Invalid backup retention policy')
     if not cfg['enabled']:return {'enabled':False,'removed':0,'bytes':0}
     files=[]
     for p in folder.iterdir():
@@ -71,12 +72,16 @@ def maintain(root,protect_latest=False,protect_file=None):
     if protect_file:
         if not NAME.fullmatch(protect_file) or not any(x['name']==protect_file for x in files):raise ValueError('Protected backup not present')
         prior={'file':protect_file}
+    if cfg['keep_count']==1 and ordered:
+        # Updater program rollback keeps the live database; only the newest
+        # verified disaster-recovery data snapshot is retained in this mode.
+        protect_file=ordered[0]['name'];prior={'file':protect_file,'single_snapshot':True}
     protected=[prior['file']] if prior.get('file') else []
     if protected and (not NAME.fullmatch(protected[0]) or not any(x['name']==protected[0] for x in files)):raise ValueError('Upgrade recovery reference is missing')
     removed=select(files,cfg['keep_count'],cfg['budget_gib']*1024**3,protected)
     # Independently verify the two latest complete snapshots and the pinned
     # upgrade snapshot before deleting any history. Unknown/partial files stay.
-    proven={x['name'] for x in ordered[:2]}|set(protected)
+    proven={x['name'] for x in ordered[:1 if cfg['keep_count']==1 else 2]}|set(protected)
     if removed:
         for name in proven:
             p=folder/name;side=p.with_name(name+'.sha256')

@@ -37,6 +37,19 @@ class BackupRetentionTests(unittest.TestCase):
             retention.maintain(root)
             self.assertTrue((root/'backups'/names[0]).exists());self.assertTrue(p.exists())
 
+    def test_single_snapshot_replaces_pin_only_after_validating_latest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve();names=self.fixture(root)
+            (root/'runtime/backup-retention.json').write_text(json.dumps({'keep_count':1}))
+            marker=root/'runtime/backup-upgrade-reference.json';marker.write_text(json.dumps({'file':names[0]}))
+            newest=root/'backups'/names[-1];newest.write_bytes(b'broken')
+            with self.assertRaises(ValueError):retention.maintain(root)
+            self.assertEqual(json.loads(marker.read_text())['file'],names[0])
+            newest.write_bytes(bytes([6])*10)
+            result=retention.maintain(root)
+            self.assertEqual(result['retained'],1)
+            self.assertEqual(json.loads(marker.read_text())['file'],names[-1])
+
     def test_two_recovery_points_override_small_capacity_budget(self):
         files=[{'name':f'full-2026120{i}T000000Z.tar.gz.age','size':10} for i in range(1,5)]
         removed=retention.select(files,3,1)
