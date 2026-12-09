@@ -1,4 +1,4 @@
-import hashlib,importlib.util,tempfile,unittest
+import hashlib,importlib.util,tempfile,unittest,os,json
 from pathlib import Path
 
 spec=importlib.util.spec_from_file_location('backup_retention',Path(__file__).resolve().parents[1]/'scripts/backup-retention.py')
@@ -41,5 +41,39 @@ class BackupRetentionTests(unittest.TestCase):
         files=[{'name':f'full-2026120{i}T000000Z.tar.gz.age','size':10} for i in range(1,5)]
         removed=retention.select(files,3,1)
         self.assertEqual({x['name'] for x in removed},{files[0]['name'],files[1]['name']})
+
+    @unittest.skipUnless(os.name=='posix','Uses actual flock semantics')
+    def test_staging_keeps_two_latest_current_version_and_all_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve();folder=root/'staging';folder.mkdir();(root/'status.json').write_text('{"phase":"succeeded"}')
+            (root/'history').mkdir();(root/'history/recovery').write_text('keep')
+            names=[]
+            for i,version in enumerate(['0.20.39','0.20.38','0.20.41','0.20.40'],1):
+                p=folder/f'2026120{i}T000000Z-abcdef';p.mkdir();(p/'release.json').write_text(json.dumps({'version':version}));(p/'image.tar.gz').write_bytes(b'payload');names.append(p.name)
+            manual=folder/'manual';manual.mkdir();(manual/'private').write_text('keep')
+            result=retention.clean_staging(root,'0.20.39')
+            self.assertEqual(result['removed'],1);self.assertFalse((folder/names[1]).exists());self.assertTrue((folder/names[0]).exists())
+            self.assertTrue((root/'history/recovery').exists());self.assertTrue(manual.exists())
+
+    @unittest.skipUnless(os.name=='posix','Uses actual flock semantics')
+    def test_staging_never_runs_during_active_update(self):
+        import fcntl
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve();(root/'staging').mkdir();(root/'status.json').write_text('{"phase":"succeeded"}')
+            with (root/'update.lock').open('a') as guard:
+                fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                self.assertEqual(retention.clean_staging(root)['skipped'],'update lock held')
+            (root/'status.json').write_text('{"phase":"download"}')
+            self.assertEqual(retention.clean_staging(root)['skipped'],'updater is not idle after success')
+
+    @unittest.skipUnless(os.name=='posix','Creates a real symlink')
+    def test_staging_rejects_links_and_preserves_unknown_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve();folder=root/'staging';folder.mkdir();(root/'status.json').write_text('{"phase":"succeeded"}')
+            for i in range(1,4):
+                p=folder/f'2026120{i}T000000Z-abcdef';p.mkdir();(p/'release.json').write_text('{"version":"0.20.39"}')
+                if i==1:(p/'outside').symlink_to(root/'status.json')
+            self.assertEqual(retention.clean_staging(root,'0.20.39')['removed'],0)
+            self.assertTrue((folder/'20261201T000000Z-abcdef').exists())
 
 if __name__=='__main__':unittest.main()

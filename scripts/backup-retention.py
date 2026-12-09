@@ -1,9 +1,45 @@
 #!/usr/bin/env python3
 """Retain bounded encrypted full snapshots after the writers have resumed."""
-import argparse,hashlib,json,os,re,time
+import argparse,hashlib,json,os,re,time,shutil
 from pathlib import Path
 
 NAME=re.compile(r'full-\d{8}T\d{6}Z\.tar\.gz\.age')
+
+def clean_staging(state=Path('/var/lib/emby-cloud-updater'),version=None):
+    """Remove only completed updater download caches, never rollback history."""
+    import fcntl
+    state=Path(state).absolute();folder=state/'staging'
+    if state.is_symlink() or state.resolve()!=state or folder.is_symlink() or folder.resolve()!=folder:raise ValueError('Unsafe updater staging root')
+    if not folder.exists():return {'removed':0,'bytes':0}
+    if (state/'update.lock').is_symlink() or (state/'status.json').is_symlink():raise ValueError('Updater control files are symlinks')
+    with (state/'update.lock').open('a') as guard:
+        try:fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:return {'removed':0,'bytes':0,'skipped':'update lock held'}
+        status=json.loads((state/'status.json').read_text()) if (state/'status.json').is_file() else {}
+        if status.get('phase') not in ('succeeded','rolled_back'):return {'removed':0,'bytes':0,'skipped':'updater is not idle after success'}
+        candidates=[]
+        for p in folder.iterdir():
+            if not re.fullmatch(r'\d{8}T\d{6}Z-[0-9a-f]{6}',p.name) or not p.is_dir() or p.is_symlink() or p.resolve().parent!=folder:continue
+            files=list(p.rglob('*'))
+            if any(x.is_symlink() or not x.resolve().is_relative_to(p) for x in files):continue
+            meta=p/'release.json'
+            if not meta.is_file():continue
+            try:data=json.loads(meta.read_text())
+            except (OSError,ValueError):continue
+            if not re.fullmatch(r'\d+\.\d+\.\d+',str(data.get('version',''))):continue
+            candidates.append({'name':p.name,'version':data['version'],'bytes':sum(x.stat().st_size for x in files if x.is_file())})
+        ordered=sorted(candidates,key=lambda x:x['name'],reverse=True);keep={x['name'] for x in ordered[:2]}
+        current=next((x for x in ordered if x['version']==version),None)
+        if current:keep.add(current['name'])
+        removed=[x for x in ordered if x['name'] not in keep]
+        receipt=state/'staging-retention.json'
+        if receipt.is_symlink():raise ValueError('Staging journal is a symlink')
+        receipt.write_text(json.dumps({'at':int(time.time()),'removed':removed,'kept':[x for x in ordered if x['name'] in keep]}));receipt.chmod(0o600)
+        for item in removed:
+            p=folder/item['name']
+            if p.is_symlink() or p.resolve().parent!=folder:raise ValueError('Staging path changed; stopped')
+            shutil.rmtree(p)
+        return {'removed':len(removed),'bytes':sum(x['bytes'] for x in removed),'retained':len(keep)}
 
 def select(files,count,budget,protected=()):
     ordered=sorted(files,key=lambda x:x['name'],reverse=True)
@@ -62,10 +98,12 @@ def maintain(root,protect_latest=False,protect_file=None):
     return {'removed':len(removed),'bytes':sum(x['size'] for x in removed),'retained':len(files)-len(removed),'protected':protected}
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--root',default=str(Path(__file__).resolve().parent.parent));parser.add_argument('--protect-upgrade',action='store_true');parser.add_argument('--protect-file')
+    parser=argparse.ArgumentParser();parser.add_argument('--root',default=str(Path(__file__).resolve().parent.parent));parser.add_argument('--protect-upgrade',action='store_true');parser.add_argument('--protect-file');parser.add_argument('--staging-only',action='store_true')
     args=parser.parse_args()
     if hasattr(os,'nice'):os.nice(10)
     import fcntl
     with (Path(args.root)/'runtime/.maintenance.lock').open('a') as guard:
         if os.environ.get('EMBY_CLOUD_LOCK_HELD')!='1':fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        print(json.dumps(maintain(args.root,args.protect_upgrade,args.protect_file)))
+        result={} if args.staging_only else maintain(args.root,args.protect_upgrade,args.protect_file)
+        result['staging']=clean_staging(version=(Path(args.root)/'VERSION').read_text().strip())
+        print(json.dumps(result))
