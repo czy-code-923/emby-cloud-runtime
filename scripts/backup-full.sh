@@ -3,6 +3,7 @@
 set -Eeuo pipefail
 umask 077
 readiness_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/wait-emby.py"
+retention_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/backup-retention.py"
 backup_root=${EMBY_CLOUD_ROOT:-"$(dirname -- "${BASH_SOURCE[0]}")/.."}
 cd -- "$backup_root"
 [[ $EUID == 0 ]] || { echo 'Run as root'; exit 1; }
@@ -32,6 +33,13 @@ cleanup() {
   fi
   # Always restore the other services, even when Emby needs operator attention.
   if ((${#writers[@]})); then "${dc[@]}" start "${writers[@]}" || rc=1; fi
+  # Checksumming historical snapshots must not prolong the stopped-service
+  # window. Preserve the newest two and the latest upgrade recovery reference.
+  if [[ $rc == 0 && -f ${target:-} ]]; then
+    retention_args=(--root "$PWD")
+    if [[ ${EMBY_CLOUD_LOCK_HELD:-0} == 1 ]]; then retention_args+=(--protect-upgrade); fi
+    EMBY_CLOUD_LOCK_HELD=1 python3 "$retention_script" "${retention_args[@]}" || echo 'Backup is valid; retention stopped, history preserved.' >&2
+  fi
   rm -rf -- "$stage"
   exit "$rc"
 }
