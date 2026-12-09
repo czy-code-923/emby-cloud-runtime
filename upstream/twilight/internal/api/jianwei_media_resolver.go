@@ -108,16 +108,14 @@ func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.
 	// Keep the original item as the lease/event subject. Only the resource
 	// lookup uses the separately verified alternate-version owner.
 	raw, _ := json.Marshal(map[string]string{"emby_item_id": itemID, "source_item_id": sourceItemID, "ua": r.UserAgent(), "ip": r.Header.Get("X-JW-Client-IP"), "method": r.Method, "viewer": a.companionViewer(r, uri, uid), "media_source_id": sourceID})
-	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
-	defer cancel()
-	req, e := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(raw))
-	if e != nil {
-		return unavailable()
+	budget := 20 * time.Second
+	if managed && r.Method == http.MethodGet {
+		budget = 30 * time.Second
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-JW-Resolver", secret)
+	ctx, cancel := context.WithTimeout(r.Context(), budget)
+	defer cancel()
 	client := &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, e := client.Do(req)
+	resp, e := requestMediaResolution(ctx, client, endpoint, secret, raw, managed && r.Method == http.MethodGet)
 	if e != nil {
 		return unavailable()
 	}
@@ -184,6 +182,37 @@ func (a *App) tryMediaResolver(w http.ResponseWriter, r *http.Request, uri *url.
 	w.Header().Set("X-JW-Delivery", "cloud-redirect")
 	http.Redirect(w, r, answer.URL, http.StatusFound)
 	return true
+}
+
+// A trusted, media-scoped pending-copy hint permits one retry with the same
+// subject. Ordinary capacity, authorization and provider bans never retry.
+func requestMediaResolution(ctx context.Context, client *http.Client, endpoint, secret string, raw []byte, allowRetry bool) (*http.Response, error) {
+	for attempt := 0; attempt < 2; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-JW-Resolver", secret)
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		delay, parseErr := strconv.Atoi(resp.Header.Get("Retry-After"))
+		if !allowRetry || attempt != 0 || resp.StatusCode != http.StatusTooManyRequests || resp.Header.Get("X-JW-Replica-Pending") != "1" || parseErr != nil || delay < 1 || delay > 2 {
+			return resp, nil
+		}
+		_, _ = io.CopyN(io.Discard, resp.Body, 16384)
+		resp.Body.Close()
+		timer := time.NewTimer(time.Duration(delay) * time.Second)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
+	}
+	return nil, context.DeadlineExceeded
 }
 
 func mediaResolverRetryAfter(raw string) string {
