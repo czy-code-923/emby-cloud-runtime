@@ -95,7 +95,7 @@ services:
     depends_on: [webui]
   emby:
     <<: *common
-    image: emby/embyserver:4.10.2.0
+    image: emby/embyserver:4.10.3.0
     mem_limit: ${EMBY_MEMORY_LIMIT:-1536m}
     cpus: 1.5
     cpu_shares: 512

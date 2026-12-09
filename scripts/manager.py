@@ -325,7 +325,7 @@ class Manager:
             download_asset(release, name, stage/name, token=token)
             self.command(['docker','load','--input',str(stage/name)])
         # Pull images before stopping any application service.
-        registry = ['postgres:17-alpine','caddy:2-alpine','emby/embyserver:4.10.2.0']
+        registry = ['postgres:17-alpine','caddy:2-alpine','emby/embyserver:4.10.3.0']
         env_text = (self.root/'.env').read_text() if (self.root/'.env').exists() else ''
         if not old_version or 'cloud' in next((v.split('=',1)[1] for v in env_text.splitlines() if v.startswith('COMPOSE_PROFILES=')), ''):
             registry.append('indown/openstrm:v2.28.0')
