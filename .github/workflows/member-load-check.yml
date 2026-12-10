@@ -1,0 +1,37 @@
+name: Member queue and inventory acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        description: Commit to verify without touching production
+        required: true
+        default: main
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: twilight_test
+          POSTGRES_PASSWORD: ci_disposable_only
+          POSTGRES_DB: twilight_test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U twilight_test -d twilight_test" --health-interval 5s --health-retries 12
+    env:
+      TWILIGHT_TEST_DSN: postgres://twilight_test:ci_disposable_only@127.0.0.1:5432/twilight_test?sslmode=disable
+      TWILIGHT_DATABASE_URL: postgres://twilight_test:ci_disposable_only@127.0.0.1:5432/twilight_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+        with:
+          ref: ${{ inputs.target_ref }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: upstream/twilight/go.mod
+          cache-dependency-path: upstream/twilight/go.sum
+      - name: Exercise concurrent queue, cancellation, counts and stock
+        working-directory: upstream/twilight
+        run: go test -race -p 1 ./internal/api ./internal/store -run 'TestMemberQueue|TestMediaSessionCounts|TestShopAvailability|TestJianweiCommerceConcurrent' -count=1 -timeout=8m -v
