@@ -83,6 +83,9 @@ with patch.object(m,'release_info',side_effect=lambda *_args,**_kwargs:dict(rele
     (m.ROOT/'VERSION').write_text('0.1.0-alpha.3\n')
     legacy_backup=subprocess.check_output(['git','show','3f82262:scripts/backup-full.sh'],cwd=repo)
     (m.ROOT/'scripts/backup-full.sh').write_bytes(legacy_backup)
+    # Adoption from releases before the permission helper existed must use
+    # the new verified package's helper before stopping the old application.
+    (m.ROOT/'scripts/config-permissions.py').unlink(missing_ok=True)
     subprocess.run(['git','init',str(m.ROOT)],check=True)
     subprocess.run(['git','-C',str(m.ROOT),'config','user.name','Disposable CI'],check=True)
     subprocess.run(['git','-C',str(m.ROOT),'config','user.email','ci@example.invalid'],check=True)

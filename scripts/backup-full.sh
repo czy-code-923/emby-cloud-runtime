@@ -3,6 +3,7 @@
 set -Eeuo pipefail
 umask 077
 readiness_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/wait-emby.py"
+permissions_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/config-permissions.py"
 retention_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/backup-retention.py"
 backup_root=${EMBY_CLOUD_ROOT:-"$(dirname -- "${BASH_SOURCE[0]}")/.."}
 cd -- "$backup_root"
@@ -17,7 +18,7 @@ recipient=${AGE_RECIPIENT:-$(cat runtime/backup-recipient.txt 2>/dev/null || tru
 [[ $recipient == age1* && $recipient != *[[:space:]]* ]] || { echo 'Set AGE_RECIPIENT or runtime/backup-recipient.txt'; exit 1; }
 # A root-written atomic config must remain readable after the service restarts.
 # Detect/repair this BEFORE stopping any writer, and again before resuming.
-python3 scripts/config-permissions.py --root "$PWD" --repair
+python3 "$permissions_script" --root "$PWD" --repair
 dc=(docker compose --profile cloud --profile source -f compose.yaml -f images.lock.yaml)
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 stage=$(mktemp -d)
@@ -27,7 +28,7 @@ restore_created=false
 cleanup() {
   rc=$?
   trap - EXIT
-  python3 scripts/config-permissions.py --root "$PWD" --repair || rc=1
+  python3 "$permissions_script" --root "$PWD" --repair || rc=1
   if $restore_created; then "${dc[@]}" exec -T postgres dropdb -U twilight --if-exists "$restore_db" >/dev/null || rc=1; fi
   # Resume the media server before its consumers. A successful container start
   # does not mean Emby's HTTP listener is ready after a consistent backup.
