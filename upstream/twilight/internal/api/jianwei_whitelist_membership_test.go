@@ -385,6 +385,16 @@ func TestJianweiWhitelistRedeemDeepLinkUpgradesRegisteredUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.telegramRedeemLink(context.Background(), telegramCommandCtx{FromID: u.TelegramID, ChatID: u.TelegramID}, code)
+	a.memberWork.mu.Lock()
+	pending := a.memberWork.active[u.UID]
+	a.memberWork.mu.Unlock()
+	if pending != nil {
+		select {
+		case <-pending.done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("queued bot redemption did not finish")
+		}
+	}
 	after, _ := a.store().User(u.UID)
 	if after.Role != store.RoleWhitelist || after.EmbyID != u.EmbyID || after.ExpiredAt != u.ExpiredAt {
 		t.Fatal("registered deep link did not grant white", messages)

@@ -46,9 +46,10 @@ func TestMemberQueueBoundsConcurrencyAndCoalescesClicks(t *testing.T) {
 		t.Fatalf("peak %d calls %d", peak.Load(), calls.Load())
 	}
 	receipt, created := q.submit(context.Background(), 1, works[0].key, run)
-	if created || receipt != works[0] {
-		t.Fatal("completed receipt was executed again")
+	if !created || receipt == works[0] {
+		t.Fatal("finished request must recheck current entitlement rather than replay stale success")
 	}
+	<-receipt.done
 }
 
 func TestMemberQueueCancelledPendingWorkDoesNotExecute(t *testing.T) {

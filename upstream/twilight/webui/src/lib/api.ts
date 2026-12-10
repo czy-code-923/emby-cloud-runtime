@@ -3407,7 +3407,7 @@ class ApiClient {
   }
   async miniAction<T=Record<string,unknown>>(action:"signin"|"renew"|"redeem"|"register"|"requests"|"invite"|"security"|"password"|"password-email"|"device-release",payload:Record<string,unknown>={}) {
     const options={method:"POST",headers:{"X-Twilight-Client":"webui","X-Twilight-Intent":"miniapp-action"},body:JSON.stringify(payload),cache:"no-store" as const};
-    const extra={cacheRead:false,dedupe:false,apiVersion:"v2" as const};
+    const extra={cacheRead:false,dedupe:false,apiVersion:"v2" as const,timeoutMs:action==="redeem"||action==="register"?90000:20000};
     switch(action){
       case "signin":return this.request<T>("/miniapp/signin", {...options, method:"POST"}, extra);
       case "password-email":return this.request<T>("/miniapp/password-email", {...options, method:"POST"}, extra);

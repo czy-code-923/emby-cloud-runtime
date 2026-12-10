@@ -6111,6 +6111,7 @@ func TestDirectEmbyRegistrationRecordsRegcodeEquivalentGrant(t *testing.T) {
 
 func TestRegisterEmbyDoesNotOverwriteConcurrentBinding(t *testing.T) {
 	app := newTestApp(t)
+	var bindingUID int64
 	var created bool
 	var deleted bool
 	emby := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -6120,6 +6121,9 @@ func TestRegisterEmbyDoesNotOverwriteConcurrentBinding(t *testing.T) {
 			_, _ = w.Write([]byte(`[]`))
 		case r.Method == http.MethodPost && r.URL.Path == "/Users/New":
 			created = true
+			if _, err := app.store().UpdateUser(bindingUID, func(u *store.User) error { u.EmbyID = "already-bound"; u.EmbyUsername = "already"; return nil }); err != nil {
+				t.Error(err)
+			}
 			_, _ = w.Write([]byte(`{"Id":"race-created","Name":"race-created"}`))
 		// 新建账号后必须能收紧策略（GET 用户 + POST Policy），否则创建会整体失败。
 		case r.Method == http.MethodGet && r.URL.Path == "/Users/race-created":
@@ -6145,13 +6149,7 @@ func TestRegisterEmbyDoesNotOverwriteConcurrentBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	stale := user
-	if _, err := app.store().UpdateUser(user.UID, func(u *store.User) error {
-		u.EmbyID = "already-bound"
-		u.EmbyUsername = "already"
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+	bindingUID = user.UID
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/users/me/emby/register", strings.NewReader(`{"emby_username":"race-created","emby_password":"Strong123"}`))
 	req = req.WithContext(context.WithValue(req.Context(), principalKey, principal{User: stale}))
 	rr := httptest.NewRecorder()

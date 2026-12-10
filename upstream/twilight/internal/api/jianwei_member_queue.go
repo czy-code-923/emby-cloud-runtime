@@ -44,11 +44,6 @@ func (q *memberWorkQueue) submit(ctx context.Context, uid int64, key string, run
 			go q.worker()
 		}
 	}
-	for k, v := range q.entries {
-		if !v.finished.IsZero() && (time.Since(v.finished) > time.Minute || v.reply.status >= 400 && time.Since(v.finished) > 5*time.Second) {
-			delete(q.entries, k)
-		}
-	}
 	if old := q.entries[key]; old != nil {
 		return old, false
 	}
@@ -87,6 +82,7 @@ func (q *memberWorkQueue) worker() {
 		q.mu.Lock()
 		work.finished = time.Now()
 		delete(q.active, work.uid)
+		delete(q.entries, work.key)
 		work.run = nil
 		work.ctx = nil
 		close(work.done)
