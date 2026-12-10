@@ -104,6 +104,15 @@ func (a *App) queueMemberHTTP(w http.ResponseWriter, r *http.Request, p Params, 
 		return
 	}
 	uid := current(r).User.UID
+	if uid <= 0 {
+		fail(w, 401, "请先登录")
+		return
+	}
+	if !a.allowRate(r.Context(), rateKey("member-queue:", uid), 60, time.Minute) {
+		w.Header().Set("Retry-After", "5")
+		failWithCodeData(w, 429, ErrRateLimited, "重复提交过于频繁，原操作仍按队列处理", map[string]any{"retry_after_seconds": 5})
+		return
+	}
 	key := memberWorkKey(uid, operation, raw)
 	work, _ := a.memberWork.submit(r.Context(), uid, key, func(ctx context.Context) *memberReply {
 		request := r.Clone(ctx)
