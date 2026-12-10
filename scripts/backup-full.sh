@@ -15,6 +15,9 @@ if [[ ${EMBY_CLOUD_LOCK_HELD:-0} != 1 ]]; then
 fi
 recipient=${AGE_RECIPIENT:-$(cat runtime/backup-recipient.txt 2>/dev/null || true)}
 [[ $recipient == age1* && $recipient != *[[:space:]]* ]] || { echo 'Set AGE_RECIPIENT or runtime/backup-recipient.txt'; exit 1; }
+# A root-written atomic config must remain readable after the service restarts.
+# Detect/repair this BEFORE stopping any writer, and again before resuming.
+python3 scripts/config-permissions.py --root "$PWD" --repair
 dc=(docker compose --profile cloud --profile source -f compose.yaml -f images.lock.yaml)
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 stage=$(mktemp -d)
@@ -24,6 +27,7 @@ restore_created=false
 cleanup() {
   rc=$?
   trap - EXIT
+  python3 scripts/config-permissions.py --root "$PWD" --repair || rc=1
   if $restore_created; then "${dc[@]}" exec -T postgres dropdb -U twilight --if-exists "$restore_db" >/dev/null || rc=1; fi
   # Resume the media server before its consumers. A successful container start
   # does not mean Emby's HTTP listener is ready after a consistent backup.
@@ -32,7 +36,14 @@ cleanup() {
     python3 "$readiness_script" || rc=1
   fi
   # Always restore the other services, even when Emby needs operator attention.
-  if ((${#writers[@]})); then "${dc[@]}" start "${writers[@]}" || rc=1; fi
+  # Starting every writer independently prevents one unhealthy dependency from
+  # suppressing restart of all the remaining public entry services.
+  for service in backend webui gateway openstrm openlist; do
+    if [[ " ${writers[*]} " == *" $service "* ]]; then
+      ids=$("${dc[@]}" ps -aq "$service")
+      if [[ -n $ids ]]; then docker start $ids >/dev/null || rc=1; else rc=1; fi
+    fi
+  done
   # Checksumming historical snapshots must not prolong the stopped-service
   # window. Preserve the newest two and the latest upgrade recovery reference.
   if [[ $rc == 0 && -f ${target:-} ]]; then

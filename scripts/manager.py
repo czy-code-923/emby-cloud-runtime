@@ -444,6 +444,7 @@ class Manager:
             recipient.write_text(public)
 
     def install_service(self):
+        self.command(['python3',str(self.root/'scripts/config-permissions.py'),'--root',str(self.root),'--repair'])
         lib = Path('/usr/local/lib/emby-cloud')
         lib.mkdir(parents=True,exist_ok=True)
         shutil.copy2(self.root/'scripts/manager.py', lib/'manager.py')
@@ -589,6 +590,19 @@ def main():
             server.manager=manager
             os.chown(SOCKET,0,10001)
             SOCKET.chmod(0o660)
+            def guard_configuration():
+                while True:
+                    try:
+                        helper=manager.root/'scripts/config-permissions.py'
+                        directory=manager.root/'runtime/twilight';config=directory/'config.toml'
+                        a,b=directory.stat(),config.stat()
+                        if helper.is_file() and (a.st_uid!=10001 or a.st_gid!=10001 or a.st_mode&0o777!=0o700 or b.st_uid!=10001 or b.st_gid!=10001 or b.st_mode&0o777!=0o600):manager.command(['python3',str(helper),'--root',str(manager.root),'--repair'],timeout=15)
+                    except Exception:
+                        # Do not expose config contents or stop a healthy API
+                        # when an unsafe/malformed manual file needs attention.
+                        pass
+                    time.sleep(30)
+            threading.Thread(target=guard_configuration,name='config-permissions',daemon=True).start()
             server.serve_forever()
     elif args.action in {'install','upgrade'}:
         try:
