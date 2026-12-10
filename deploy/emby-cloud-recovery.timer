@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Emby Cloud local service recovery
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=30s
+RandomizedDelaySec=3s
+Unit=emby-cloud-recovery.service
+
+[Install]
+WantedBy=timers.target

@@ -5,6 +5,7 @@ umask 077
 readiness_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/wait-emby.py"
 permissions_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/config-permissions.py"
 retention_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/backup-retention.py"
+recovery_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/service_recovery.py"
 backup_root=${EMBY_CLOUD_ROOT:-"$(dirname -- "${BASH_SOURCE[0]}")/.."}
 cd -- "$backup_root"
 [[ $EUID == 0 ]] || { echo 'Run as root'; exit 1; }
@@ -45,6 +46,7 @@ cleanup() {
       if [[ -n $ids ]]; then docker start $ids >/dev/null || rc=1; else rc=1; fi
     fi
   done
+  python3 "$recovery_script" finish --project emby-cloud >/dev/null || rc=1
   # Checksumming historical snapshots must not prolong the stopped-service
   # window. Preserve the newest two and the latest upgrade recovery reference.
   if [[ $rc == 0 && -f ${target:-} ]]; then
@@ -59,6 +61,7 @@ trap cleanup EXIT
 while read -r service; do
   case "$service" in backend|webui|gateway|emby|openstrm|openlist) writers+=("$service");; esac
 done < <("${dc[@]}" ps --services --filter status=running)
+python3 "$recovery_script" capture --project emby-cloud --owner-pid "$BASHPID" >/dev/null
 if ((${#writers[@]})); then "${dc[@]}" stop -t 45 "${writers[@]}"; fi
 "${dc[@]}" exec -T postgres pg_dump -U twilight -d twilight -Fc > "$stage/twilight.dump"
 "${dc[@]}" exec -T postgres pg_restore --list < "$stage/twilight.dump" >/dev/null

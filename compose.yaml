@@ -75,7 +75,7 @@ services:
     network_mode: host
     environment:
       BOT_INTERNAL_SECRET: ${BOT_INTERNAL_SECRET:?Generate local secrets first}
-    mem_limit: 64m
+    mem_limit: 128m
     pids_limit: 64
     volumes:
       - ./runtime/network/Caddyfile:/etc/caddy/Caddyfile:ro

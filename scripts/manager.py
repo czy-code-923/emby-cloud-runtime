@@ -365,8 +365,10 @@ class Manager:
             ingress_path=self.root/'runtime/network/Caddyfile'
             previous_ingress=ingress_path.read_bytes() if ingress_path.exists() else None
             self.progress('applying')
+            recovery=source/'scripts/service_recovery.py'
             try:
                 if active:
+                    if recovery.is_file():self.command(['python3',str(recovery),'capture','--project','emby-cloud'])
                     self.command(self.dc('stop','-t','45','backend','webui','gateway','emby', *(['openstrm'] if 'cloud' in env_text else []), *(['openlist'] if 'source' in env_text else [])))
                 for name in files:
                     dest = self.root/name
@@ -385,6 +387,7 @@ class Manager:
                 write_json(self.root/'.emby-cloud.json', {'version':version,'database_schema':metadata['database_schema'],
                     'commit':metadata['commit'],'files':files,'uninstalled':False})
                 self.progress('succeeded', target=release['tag_name'], message='Upgrade completed and health checks passed', error=None)
+                if recovery.is_file():self.command(['python3',str(recovery),'finish','--project','emby-cloud'])
             except Exception:
                 self.progress('rollback')
                 try:
@@ -402,6 +405,7 @@ class Manager:
                         self.resume_stack()
                         if previous_ingress is not None:self.network().reload_edge()
                     self.progress('rolled_back', message='Previous program and image selection restored; databases preserved')
+                    if recovery.is_file():self.command(['python3',str(recovery),'finish','--project','emby-cloud'])
                 except Exception:
                     self.progress('recovery_required', message='Automatic program rollback failed; consult local operations.log')
                 raise
@@ -452,12 +456,12 @@ class Manager:
         socketdir.mkdir(parents=True,exist_ok=True)
         os.chown(socketdir,0,10001)
         socketdir.chmod(0o750)
-        for name in ['emby-cloud-updater.service','emby-cloud-backup.service','emby-cloud-backup.timer','emby-cloud-certificate.service','emby-cloud-certificate.timer']:
+        for name in ['emby-cloud-updater.service','emby-cloud-backup.service','emby-cloud-backup.timer','emby-cloud-certificate.service','emby-cloud-certificate.timer','emby-cloud-recovery.service','emby-cloud-recovery.timer']:
             shutil.copy2(self.root/'deploy'/name, Path('/etc/systemd/system')/name)
         shutil.copy2(self.root/'deploy/emby-cloud-tmpfiles.conf', '/etc/tmpfiles.d/emby-cloud.conf')
         self.command(['systemd-tmpfiles','--create','/etc/tmpfiles.d/emby-cloud.conf'])
         self.command(['systemctl','daemon-reload'])
-        self.command(['systemctl','enable','--now','emby-cloud-updater.service','emby-cloud-backup.timer'])
+        self.command(['systemctl','enable','--now','emby-cloud-updater.service','emby-cloud-backup.timer','emby-cloud-recovery.timer'])
 
     def initialize_cloud(self):
         # Only fresh installations have the publicly known default account.
@@ -482,11 +486,11 @@ class Manager:
                     tty.flush()
                     if tty.readline().strip() != 'DELETE /srv/emby-cloud':
                         raise ValueError('Purge cancelled')
-            self.command(['systemctl','disable','--now','emby-cloud-updater.service','emby-cloud-backup.timer','emby-cloud-certificate.timer'],timeout=60)
-            self.command(['systemctl','stop','emby-cloud-backup.service','emby-cloud-certificate.service'],timeout=120)
+            self.command(['systemctl','disable','--now','emby-cloud-updater.service','emby-cloud-backup.timer','emby-cloud-certificate.timer','emby-cloud-recovery.timer'],timeout=60)
+            self.command(['systemctl','stop','emby-cloud-backup.service','emby-cloud-certificate.service','emby-cloud-recovery.service'],timeout=120)
             if (self.root/'images.lock.yaml').exists():
                 self.command(self.dc('--profile','cloud','--profile','source','--profile','tls','down','--remove-orphans'))
-            for name in ['emby-cloud-updater.service','emby-cloud-backup.service','emby-cloud-backup.timer','emby-cloud-certificate.service','emby-cloud-certificate.timer']:
+            for name in ['emby-cloud-updater.service','emby-cloud-backup.service','emby-cloud-backup.timer','emby-cloud-certificate.service','emby-cloud-certificate.timer','emby-cloud-recovery.service','emby-cloud-recovery.timer']:
                 (Path('/etc/systemd/system')/name).unlink(missing_ok=True)
             Path('/etc/tmpfiles.d/emby-cloud.conf').unlink(missing_ok=True)
             self.command(['systemctl','daemon-reload'])

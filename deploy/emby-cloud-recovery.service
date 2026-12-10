@@ -1,0 +1,13 @@
+[Unit]
+Description=Emby Cloud bounded local service recovery
+Wants=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /srv/emby-cloud/scripts/service_recovery.py tick --project emby-cloud
+TimeoutStartSec=60
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+

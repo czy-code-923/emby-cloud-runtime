@@ -1,7 +1,8 @@
 [Unit]
 Description=Emby Cloud verified release updater
-Requires=docker.service
+Wants=docker.service
 After=docker.service network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
