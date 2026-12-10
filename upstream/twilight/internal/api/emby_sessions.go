@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -118,14 +119,46 @@ func embySessionNowPlaying(session map[string]any) (map[string]any, bool) {
 	return item, ok && item != nil
 }
 
-func countEmbyPlayingSessions(sessions []map[string]any) int {
-	count := 0
+// Public counts share one definition across dashboard, Bot and Mini App.
+// Paused sessions stay online, but are not counted as actively playing streams.
+func mediaSessionCounts(sessions []map[string]any, now int64) map[string]any {
+	online := map[string]bool{}
+	watching := map[string]bool{}
+	streams := map[string]bool{}
+	pausedCount := 0
 	for _, session := range sessions {
-		if _, playing := embySessionNowPlaying(session); playing {
-			count++
+		uid := asString(session["UserId"])
+		if uid == "" {
+			continue
 		}
+		at, err := time.Parse(time.RFC3339Nano, asString(session["LastActivityDate"]))
+		if err == nil && now-at.Unix() >= 0 && now-at.Unix() <= 300 {
+			online[uid] = true
+		}
+		if _, playing := embySessionNowPlaying(session); !playing {
+			continue
+		}
+		online[uid] = true
+		state, _ := session["PlayState"].(map[string]any)
+		paused, _ := state["IsPaused"].(bool)
+		if paused {
+			pausedCount++
+			continue
+		}
+		device := asString(session["DeviceId"])
+		if device == "" {
+			device = asString(session["Id"])
+		}
+		if device == "" {
+			device = strconv.Itoa(len(streams))
+		}
+		watching[uid] = true
+		streams[uid+"|"+device] = true
 	}
-	return count
+	return map[string]any{"online_users": len(online), "watching_users": len(watching), "playing_sessions": len(streams), "paused_sessions": pausedCount, "updated_at": now, "online_window_seconds": 300}
+}
+func countEmbyPlayingSessions(sessions []map[string]any) int {
+	return mediaSessionCounts(sessions, time.Now().Unix())["playing_sessions"].(int)
 }
 
 func (a *App) handleEmbyNowPlaying(w http.ResponseWriter, r *http.Request, _ Params) {
@@ -231,13 +264,7 @@ func (a *App) handleEmbyOnline(w http.ResponseWriter, r *http.Request, _ Params)
 	}
 	// 仅统计在线观看人数，绝不回吐「谁在看 / 在看什么」明细：面板与任何调用方都
 	// 不得据此展示观看者身份或媒体信息（见 AGENTS.md Dashboard Online Viewer Rules）。
-	currentOnline := 0
-	for _, session := range sessions {
-		if nowPlaying, _ := session["NowPlayingItem"].(map[string]any); nowPlaying == nil {
-			continue
-		}
-		currentOnline++
-	}
+	currentOnline := countEmbyPlayingSessions(sessions)
 	ok(w, "OK", map[string]any{
 		"online":         true,
 		"current_online": currentOnline,

@@ -154,7 +154,7 @@ const miniCookie = "jw_miniapp"
 
 func (a *App) handleMiniSession(w http.ResponseWriter, r *http.Request, _ Params) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	if !a.allowRate(r.Context(), rateKey("jw-mini-auth:", a.clientIP(r)), 12, time.Minute) {
+	if !a.allowRate(r.Context(), rateKey("jw-mini-auth:", a.clientIP(r)), 120, time.Minute) {
 		fail(w, 429, "请求过于频繁")
 		return
 	}
@@ -166,6 +166,11 @@ func (a *App) handleMiniSession(w http.ResponseWriter, r *http.Request, _ Params
 	actor, err := miniAppIdentity(stringValue(payload, "init_data"), a.cfg().TelegramBotToken, time.Now().Unix())
 	if err != nil {
 		fail(w, 401, "Mini App 身份验证失败，请从机器人重新打开")
+		return
+	}
+	if !a.allowRate(r.Context(), rateKey("jw-mini-auth-user:", actor.ID), 12, time.Minute) {
+		w.Header().Set("Retry-After", "5")
+		failWithCodeData(w, 429, ErrRateLimited, "面板启动过于频繁，请稍后再试", map[string]any{"retry_after_seconds": 5})
 		return
 	}
 	// Signature-equivalent encodings must share the same one-use proof identity.

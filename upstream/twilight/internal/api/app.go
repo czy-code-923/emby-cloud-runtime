@@ -66,6 +66,7 @@ type routePathIndexKey struct {
 }
 
 type App struct {
+	memberWork    memberWorkQueue
 	memberInputMu sync.Mutex
 	memberInputs  map[int64]memberInputFlow
 	mediaIdentity mediaIdentityCache

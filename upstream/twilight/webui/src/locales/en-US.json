@@ -4462,5 +4462,6 @@
   "empty": "No permanent bans",
   "confirm": "Remove ban",
   "hint": "Enable an existing account in the user list. For deleted accounts, remove its ban here. Code usage, payment records and registration limits still apply."
-}
+},
+  "v49": {"unlimitedStock": "Unlimited availability", "remainingStock": "{count} remaining", "stockAtCheckout": "Availability checked at checkout", "soldOut": "Sold out", "registrationWaiting": "Queued for processing. Keep this panel open; do not submit again."}
 }

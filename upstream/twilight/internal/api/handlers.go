@@ -985,6 +985,9 @@ func (a *App) consumePendingEmbyEntitlementOnBind(u *store.User, before store.Us
 }
 
 func (a *App) handleRegisterEmby(w http.ResponseWriter, r *http.Request, params Params) {
+	a.queueMemberHTTP(w, r, params, "register", a.handleRegisterEmbyNow)
+}
+func (a *App) handleRegisterEmbyNow(w http.ResponseWriter, r *http.Request, params Params) {
 	p := current(r)
 	if p.User.EmbyReenrollment {
 		probe := p.User

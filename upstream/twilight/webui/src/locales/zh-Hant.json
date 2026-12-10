@@ -4462,5 +4462,6 @@
   "empty": "没有永久禁用记录",
   "confirm": "解除禁用",
   "hint": "账号仍存在时，请在用户列表启用；账号已删除时可在此解除。注册码使用记录、支付记录和注册限制仍然生效。"
-}
+},
+  "v49": {"unlimitedStock": "不限份數", "remainingStock": "剩餘 {count} 份", "stockAtCheckout": "庫存以提交時核對為準", "soldOut": "已售罄", "registrationWaiting": "正在排隊處理，請保持面板開啟；無需重複提交。"}
 }

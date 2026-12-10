@@ -26,17 +26,18 @@ export function MembershipCatalog({catalog,logged,busy,eligibility,onPurchase}:{
  const eligible=(p:ShopProduct)=>eligibility?.eligible_product_ids?eligibility.eligible_product_ids.includes(p.id):p.service_id?!!eligibility?.eligible_service_products?.includes(p.id):p.kind===1?(!eligibility?.has_emby||!!eligibility.main_membership_missing):p.kind===2?!!eligibility?.has_emby&&!eligibility.main_membership_missing&&!protectedPurchase:!protectedPurchase;
  const blocked=(p:ShopProduct)=>p.service_id?t("v10.serviceIneligible"):p.kind===1?t("v8.alreadyRegistered"):protectedPurchase?t("v8.noPurchaseRequired"):t("v8.registerFirst");
  const inCategory=(p:ShopProduct,k:number)=>k===4?!!p.service_id:!p.service_id&&p.kind===k;
+ const soldOut=(p:ShopProduct)=>catalog?.availability?.[p.id]?.unlimited===false&&catalog.availability[p.id].remaining===0;
  const items=catalog?.products.filter(p=>inCategory(p,kind))||[];
  return <section className={s.catalog}>
   <div className={s.categoryTabs} aria-label={t("v8.productCategories")}>{[1,2,3,...(catalog?.products.some(p=>p.service_id)?[4]:[])].map(k=><button key={k} type="button" aria-pressed={kind===k} className={kind===k?s.categoryActive:""} onClick={()=>setKind(k)}>{title(k)}<small>{catalog?.products.filter(p=>inCategory(p,k)).length||0}</small></button>)}</div>
   <p className={s.sub}>{t(kind===4?"v10.serviceReason":kind===1?"v8.reasonRegister":kind===2?"v8.reasonRenew":"v8.reasonWhite")}</p>
   <div className={s.grid}>{items.map(p=><article className={s.product} key={p.id}>
    <div className={s.row}><span className={s.productKind}>{catalog?.identity_titles?.[p.id]||title(p.kind)} · {p.whitelist_action?t(p.whitelist_action==="register"?"commerce.registration":"commerce.renewal"):title(p.kind)}</span><span className={s.duration}>{p.days===-1?t("v13.permanent"):`${p.days} ${t("mini.days")}`}</span></div>
-   <h2>{p.name}</h2><SalePrice product={p} now={now}/>
+   <h2>{p.name}</h2><SalePrice product={p} now={now}/><div className={s.stockBadge} role="status">{catalog?.availability?.[p.id]?.unlimited?t("v49.unlimitedStock"):catalog?.availability?.[p.id]?t("v49.remainingStock",{count:catalog.availability[p.id].remaining}):t("v49.stockAtCheckout")}</div>
    <p className={s.productReason}><Check size={16}/><span>{reason(p)}</span></p>
    <small className={s.sub}>{t(p.days===-1?"v13.permanentReason":p.days<=31?"v8.reasonMonth":p.days<=100?"v8.reasonQuarter":"v8.reasonLong")}</small>
    {p.kind===2&&(eligibility?.whitelist_until||0)>Date.now()/1000&&<p className={s.sub}>{t("v8.whiteRenewalNote")}</p>}
-   <Button disabled={!logged||busy} onClick={()=>{setProduct(p);setChannel(catalog?.default_channel||channels[0]?.id||"")}}>{!logged?t("v8.loginToBuy"):!eligible(p)?blocked(p):t("v8.chooseProduct")}<ArrowUpRight size={16}/></Button>
+   <Button disabled={!logged||busy||soldOut(p)} onClick={()=>{setProduct(p);setChannel(catalog?.default_channel||channels[0]?.id||"")}}>{soldOut(p)?t("v49.soldOut"):!logged?t("v8.loginToBuy"):!eligible(p)?blocked(p):t("v8.chooseProduct")}<ArrowUpRight size={16}/></Button>
   </article>)}</div>
   {catalog&&items.length===0&&<p className={s.notice}>{t("v8.categoryEmpty")}</p>}
   <Dialog open={!!product} onOpenChange={open=>{if(!open)setProduct(undefined)}}><DialogContent className="max-h-[88dvh] overflow-y-auto rounded-3xl sm:max-w-lg"><DialogHeader><DialogTitle>{t("v8.checkoutTitle")}</DialogTitle><DialogDescription>{product?.name} · {money(product?.price_cents||0)}</DialogDescription></DialogHeader>

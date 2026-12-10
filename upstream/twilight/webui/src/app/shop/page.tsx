@@ -22,6 +22,7 @@ export default function ShopPage(){
  const catalog=useAsyncResource(loadCatalog,{throwOnError:false});
  const refreshCatalog=catalog.execute, catalogData=catalog.data;
  useEffect(()=>{const data=catalogData;if(!data?.next_price_change||!data.server_time)return;const timer=setTimeout(()=>{void refreshCatalog({throwOnError:false})},Math.min(2147483647,Math.max(100,(data.next_price_change-data.server_time)*1000+150)));return()=>clearTimeout(timer)},[catalogData,refreshCatalog]);
+ useEffect(()=>{const timer=setInterval(()=>{if(document.visibilityState==="visible")void refreshCatalog({throwOnError:false})},30000);return()=>clearInterval(timer)},[refreshCatalog]);
  const loadOrders=useCallback(async(signal?:AbortSignal)=>{const r=await api.shopOrders(page,signal);if(!r.success||!r.data)throw new Error(r.message);return r.data},[page]);
  const orders=useAsyncResource(loadOrders,{immediate:logged,throwOnError:false});
  async function run(task:()=>Promise<{success:boolean;message?:string}>){if(busy)return;setBusy(true);setNotice("");try{const r=await task();if(!r.success)throw new Error(r.message);setNotice(r.message||t("commerce.saved"));await orders.execute({throwOnError:false})}catch(e){setNotice(e instanceof Error?e.message:t("commerce.failed"))}finally{setBusy(false)}}

@@ -117,7 +117,7 @@ func (a *App) handleShopCatalog(w http.ResponseWriter, r *http.Request, _ Params
 	if _, version, found := strings.Cut(a.publicServerIconURL(), "?"); found {
 		icon += "?" + version
 	}
-	ok(w, "OK", map[string]any{"enabled": cfg.Enabled, "revision": cfg.Revision, "products": products, "server_time": now, "next_price_change": nextChange, "identity_titles": identityTitles, "brand": a.cfg().AppName, "icon": icon, "currency": "CNY", "channels": cfg.Channels, "default_channel": cfg.DefaultChannel, "donation_qr": cfg.DonationQR})
+	ok(w, "OK", map[string]any{"enabled": cfg.Enabled, "revision": cfg.Revision, "products": products, "availability": a.store().ShopAvailability(now), "server_time": now, "next_price_change": nextChange, "identity_titles": identityTitles, "brand": a.cfg().AppName, "icon": icon, "currency": "CNY", "channels": cfg.Channels, "default_channel": cfg.DefaultChannel, "donation_qr": cfg.DonationQR})
 }
 func (a *App) handleShopLogin(w http.ResponseWriter, r *http.Request, _ Params) {
 	if !a.shopIntent(w, r) {

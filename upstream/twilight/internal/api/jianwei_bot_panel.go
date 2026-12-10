@@ -234,8 +234,16 @@ func (w *memberReply) Write(p []byte) (int, error) {
 	return n, nil
 }
 func (a *App) invokeMember(ctx context.Context, user store.User, next HandlerFunc, body map[string]any) (bool, string, any) {
+	if a.store().Refresh() != nil {
+		return false, "账户状态暂不可用，未执行操作", nil
+	}
+	fresh, found := a.store().User(user.UID)
+	if !found || !fresh.Active {
+		return false, "账户不可用，未执行操作", nil
+	}
+	user = fresh
 	raw, _ := json.Marshal(body)
-	r, _ := http.NewRequestWithContext(context.WithValue(ctx, principalKey, principal{User: user}), http.MethodPost, "http://member.invalid/member", bytes.NewReader(raw))
+	r, _ := http.NewRequestWithContext(context.WithValue(context.WithValue(ctx, memberBotContext{}, true), principalKey, principal{User: user}), http.MethodPost, "http://member.invalid/member", bytes.NewReader(raw))
 	r.RemoteAddr = "127.0.0.1:0"
 	r.Header.Set("Content-Type", "application/json")
 	w := &memberReply{header: make(http.Header)}
@@ -407,146 +415,163 @@ func (a *App) telegramMemberCommand(ctx context.Context, c telegramCommandCtx) {
 	default:
 		return
 	}
-	success, message, data := a.invokeMember(ctx, user, handler, body)
-	if success {
-		switch c.Command {
-		case "/register":
-			message = "Emby 已开通\n用户名：" + c.Args[0] + "\n初始密码：" + password + "\n\n仅本次显示，请立即保存到密码管理器；离开后无法反查。"
-		case "/devices":
-			message = "我的 Emby 在线设备\n"
-			if items, ok := data.([]any); ok {
-				for _, v := range items {
-					if item, ok := v.(map[string]any); ok {
-						message += "• " + asString(item["device_name"]) + " · " + asString(item["client"]) + "\n"
+	execute := func(ctx context.Context) {
+		success, message, data := a.invokeMember(ctx, user, handler, body)
+		if success {
+			switch c.Command {
+			case "/register":
+				message = "Emby 已开通\n用户名：" + c.Args[0] + "\n初始密码：" + password + "\n\n仅本次显示，请立即保存到密码管理器；离开后无法反查。"
+			case "/devices":
+				message = "我的 Emby 在线设备\n"
+				if items, ok := data.([]any); ok {
+					for _, v := range items {
+						if item, ok := v.(map[string]any); ok {
+							message += "• " + asString(item["device_name"]) + " · " + asString(item["client"]) + "\n"
+						}
+					}
+					if len(items) == 0 {
+						message += "当前没有在线设备。"
 					}
 				}
-				if len(items) == 0 {
-					message += "当前没有在线设备。"
-				}
-			}
-		case "/device_list":
-			message = "登记的播放设备\n"
-			if d, ok := data.(map[string]any); ok {
-				message += fmt.Sprintf("设备上限：%v · 同时播放流：%v（0为不限）\n", d["max_devices"], d["max_streams"])
-				if list, ok := d["items"].([]any); ok {
-					for _, v := range list {
-						if device, ok := v.(map[string]any); ok {
-							message += "• " + asString(device["name"]) + "\n标识：" + asString(device["id"]) + "\n"
+			case "/device_list":
+				message = "登记的播放设备\n"
+				if d, ok := data.(map[string]any); ok {
+					message += fmt.Sprintf("设备上限：%v · 同时播放流：%v（0为不限）\n", d["max_devices"], d["max_streams"])
+					if list, ok := d["items"].([]any); ok {
+						for _, v := range list {
+							if device, ok := v.(map[string]any); ok {
+								message += "• " + asString(device["name"]) + "\n标识：" + asString(device["id"]) + "\n"
+							}
 						}
 					}
 				}
+			case "/lines":
+				message = "我的账号与播放线路\n· 💠 Emby账号 | " + user.EmbyUsername + "\n· 🔐 密码 | 不可反查，请使用修改密码按钮设置\n"
+				count := 0
+				if d, ok := data.(map[string]any); ok {
+					for _, key := range []string{"lines", "whitelist_lines"} {
+						if list, ok := d[key].([]any); ok {
+							for _, v := range list {
+								if item, ok := v.(map[string]any); ok {
+									count++
+									target, _ := url.Parse(asString(item["url"]))
+									port := target.Port()
+									if port == "" {
+										port = "443"
+										if target.Scheme == "http" {
+											port = "80"
+										}
+									}
+									message += "• " + asString(item["name"]) + "\n" + asString(item["url"]) + " · 端口 " + port + "\n"
+								}
+							}
+						}
+					}
+				}
+				if count == 0 {
+					message += "暂无可用线路，请检查开通状态或联系管理员。"
+				}
+			case "/request":
+				if len(c.Args) == 0 {
+					message = "求片与进度\n发送 /request 片名 提交申请。\n"
+					if d, ok := data.(map[string]any); ok {
+						if items, ok := d["items"].([]any); ok {
+							for _, v := range items {
+								if item, ok := v.(map[string]any); ok {
+									label := asString(item["status_text"])
+									if label == "" {
+										label = store.MediaRequestStatusText(asString(item["status"]))
+									}
+									message += "• " + asString(item["title"]) + " · " + label + "\n"
+									if note := asString(item["admin_note"]); note != "" {
+										message += "  管理员：" + truncateString(note, 150) + "\n"
+									}
+								}
+							}
+						}
+					}
+				} else {
+					message = "求片已提交，管理员审核后安排资源；/request 查看进度。"
+				}
+			case "/invite":
+				message = memberInviteText(data)
+			case "/signin":
+				if d, ok := data.(map[string]any); ok {
+					if award, ok := d["today_award"].(map[string]any); ok {
+						message += fmt.Sprintf("\n\n· 今日奖励  |  %v %s\n· 实际入账  |  %v\n· 封顶暂未发放  |  %v\n· 当前可用余额  |  %v\n· 连续签到  |  %v天", award["raw_points"], a.cfg().SigninCurrencyName, award["credited_points"], award["withheld_points"], d["current_points"], d["current_streak"])
+					}
+				}
+				message += "\n\n同日重试不会重复入账；返回主面板可查看保号进度。"
+			case "/redeem":
+				if user.EmbyID == "" {
+					message += "\n开通资格已就绪，请继续 /register 用户名；/panel 查看账户。"
+				} else {
+					message += "\n已同步现有 Emby 账户，无需再次注册；返回主面板查看有效期与线路。"
+				}
 			}
-		case "/lines":
-			message = "我的账号与播放线路\n· 💠 Emby账号 | " + user.EmbyUsername + "\n· 🔐 密码 | 不可反查，请使用修改密码按钮设置\n"
-			count := 0
+		}
+		rows := [][]map[string]any{}
+		if !success {
+			switch c.Command {
+			case "/security", "/password", "/redeem", "/register":
+				rows = append(rows, []map[string]any{memberButton("重新输入", c.Command)})
+			}
+		}
+		if success && c.Command == "/register" {
+			rows = append(rows, []map[string]any{{"text": "复制初始密码", "copy_text": map[string]string{"text": password}}, memberButton("我已保存，返回主面板", "/panel")})
+		}
+		if c.Command == "/request" && len(c.Args) == 0 && a.mediaRequestAllowed(user) {
+			rows = append(rows, []map[string]any{memberButton("提交新的求片", "/request_new")})
+		}
+		if c.Command == "/invite" && len(c.Args) == 0 && a.cfg().InviteEnabled {
+			rows = append(rows, []map[string]any{memberButton("创建邀请码", "/invite create")})
+		}
+		if success && c.Command == "/security" {
+			rows = append(rows, []map[string]any{memberButton("继续修改密码", "/password"), memberButton("我的设备", "/devices")})
+		}
+		if success && c.Command == "/redeem" {
+			fresh, _ := a.store().User(user.UID)
+			if fresh.EmbyID == "" && fresh.PendingEmby {
+				rows = append(rows, []map[string]any{memberButton("继续开通Emby", "/register")})
+			} else {
+				rows = append(rows, []map[string]any{memberButton("查看账号与线路", "/lines"), memberButton("查看保号", "/retention")})
+			}
+		}
+		if c.Command == "/lines" {
+			if user.EmbyUsername != "" {
+				rows = append(rows, []map[string]any{{"text": "复制Emby账号", "copy_text": map[string]string{"text": user.EmbyUsername}}, memberButton("修改密码", "/password")})
+			}
 			if d, ok := data.(map[string]any); ok {
 				for _, key := range []string{"lines", "whitelist_lines"} {
 					if list, ok := d[key].([]any); ok {
-						for _, v := range list {
-							if item, ok := v.(map[string]any); ok {
-								count++
-								target, _ := url.Parse(asString(item["url"]))
-								port := target.Port()
-								if port == "" {
-									port = "443"
-									if target.Scheme == "http" {
-										port = "80"
-									}
-								}
-								message += "• " + asString(item["name"]) + "\n" + asString(item["url"]) + " · 端口 " + port + "\n"
+						for _, raw := range list {
+							item, _ := raw.(map[string]any)
+							target := asString(item["url"])
+							if len([]rune(target)) > 0 && len([]rune(target)) <= 256 {
+								rows = append(rows, []map[string]any{{"text": "复制 · " + asString(item["name"]), "copy_text": map[string]string{"text": target}}})
 							}
 						}
 					}
 				}
 			}
-			if count == 0 {
-				message += "暂无可用线路，请检查开通状态或联系管理员。"
-			}
-		case "/request":
-			if len(c.Args) == 0 {
-				message = "求片与进度\n发送 /request 片名 提交申请。\n"
-				if d, ok := data.(map[string]any); ok {
-					if items, ok := d["items"].([]any); ok {
-						for _, v := range items {
-							if item, ok := v.(map[string]any); ok {
-								label := asString(item["status_text"])
-								if label == "" {
-									label = store.MediaRequestStatusText(asString(item["status"]))
-								}
-								message += "• " + asString(item["title"]) + " · " + label + "\n"
-								if note := asString(item["admin_note"]); note != "" {
-									message += "  管理员：" + truncateString(note, 150) + "\n"
-								}
-							}
-						}
-					}
-				}
-			} else {
-				message = "求片已提交，管理员审核后安排资源；/request 查看进度。"
-			}
-		case "/invite":
-			message = memberInviteText(data)
-		case "/signin":
-			if d, ok := data.(map[string]any); ok {
-				if award, ok := d["today_award"].(map[string]any); ok {
-					message += fmt.Sprintf("\n\n· 今日奖励  |  %v %s\n· 实际入账  |  %v\n· 封顶暂未发放  |  %v\n· 当前可用余额  |  %v\n· 连续签到  |  %v天", award["raw_points"], a.cfg().SigninCurrencyName, award["credited_points"], award["withheld_points"], d["current_points"], d["current_streak"])
-				}
-			}
-			message += "\n\n同日重试不会重复入账；返回主面板可查看保号进度。"
-		case "/redeem":
-			if user.EmbyID == "" {
-				message += "\n开通资格已就绪，请继续 /register 用户名；/panel 查看账户。"
-			} else {
-				message += "\n已同步现有 Emby 账户，无需再次注册；返回主面板查看有效期与线路。"
-			}
 		}
+		a.memberSendButtons(ctx, c.ChatID, truncateString(message, 3500), rows)
 	}
-	rows := [][]map[string]any{}
-	if !success {
-		switch c.Command {
-		case "/security", "/password", "/redeem", "/register":
-			rows = append(rows, []map[string]any{memberButton("重新输入", c.Command)})
+	if c.Command == "/redeem" || c.Command == "/register" {
+		key := memberWorkKey(user.UID, "bot:"+c.Command, []byte(strings.Join(c.Args, "\x00")))
+		work, created := a.queueMemberBot(ctx, user.UID, key, execute)
+		if work == nil {
+			_ = a.telegramSendMessage(ctx, c.ChatID, "开通队列繁忙，请稍后重试；未消费卡码。")
+			return
 		}
-	}
-	if success && c.Command == "/register" {
-		rows = append(rows, []map[string]any{{"text": "复制初始密码", "copy_text": map[string]string{"text": password}}, memberButton("我已保存，返回主面板", "/panel")})
-	}
-	if c.Command == "/request" && len(c.Args) == 0 && a.mediaRequestAllowed(user) {
-		rows = append(rows, []map[string]any{memberButton("提交新的求片", "/request_new")})
-	}
-	if c.Command == "/invite" && len(c.Args) == 0 && a.cfg().InviteEnabled {
-		rows = append(rows, []map[string]any{memberButton("创建邀请码", "/invite create")})
-	}
-	if success && c.Command == "/security" {
-		rows = append(rows, []map[string]any{memberButton("继续修改密码", "/password"), memberButton("我的设备", "/devices")})
-	}
-	if success && c.Command == "/redeem" {
-		fresh, _ := a.store().User(user.UID)
-		if fresh.EmbyID == "" && fresh.PendingEmby {
-			rows = append(rows, []map[string]any{memberButton("继续开通Emby", "/register")})
-		} else {
-			rows = append(rows, []map[string]any{memberButton("查看账号与线路", "/lines"), memberButton("查看保号", "/retention")})
+		if created {
+			_ = a.telegramSendMessage(ctx, c.ChatID, "已加入开通队列，完成后自动通知。请勿重复提交。")
+		} else if a.allowRate(ctx, rateKey("member-queued-notice:", user.UID), 1, 5*time.Second) {
+			_ = a.telegramSendMessage(ctx, c.ChatID, "这项操作已在处理中，请等待结果，不会重复兑换。")
 		}
+		return
 	}
-	if c.Command == "/lines" {
-		if user.EmbyUsername != "" {
-			rows = append(rows, []map[string]any{{"text": "复制Emby账号", "copy_text": map[string]string{"text": user.EmbyUsername}}, memberButton("修改密码", "/password")})
-		}
-		if d, ok := data.(map[string]any); ok {
-			for _, key := range []string{"lines", "whitelist_lines"} {
-				if list, ok := d[key].([]any); ok {
-					for _, raw := range list {
-						item, _ := raw.(map[string]any)
-						target := asString(item["url"])
-						if len([]rune(target)) > 0 && len([]rune(target)) <= 256 {
-							rows = append(rows, []map[string]any{{"text": "复制 · " + asString(item["name"]), "copy_text": map[string]string{"text": target}}})
-						}
-					}
-				}
-			}
-		}
-	}
-	a.memberSendButtons(ctx, c.ChatID, truncateString(message, 3500), rows)
+	execute(ctx)
 }
 
 func memberInviteText(data any) string {

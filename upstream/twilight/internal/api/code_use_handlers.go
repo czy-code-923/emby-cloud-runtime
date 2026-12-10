@@ -12,6 +12,9 @@ import (
 )
 
 func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
+	a.queueMemberHTTP(w, r, nil, "redeem", a.handleUseCodeNow)
+}
+func (a *App) handleUseCodeNow(w http.ResponseWriter, r *http.Request, _ Params) {
 	if a.memberCooldown(w, r, "redeem-code", 5) {
 		return
 	}
@@ -28,7 +31,7 @@ func (a *App) handleUseCode(w http.ResponseWriter, r *http.Request, _ Params) {
 	// 天数"预言机，吞吐量是全局 IP 桶（最高 1200/min）而非 regcode-check/invite-check
 	// 专用的 10~20/min，等于绕过了那两个端点刻意设置的枚举防护。
 	// 双桶：per-IP 挡单机扫描与"多账号并发刷同一码空间"，per-UID 挡单账号轮换 IP。
-	if !a.allowRate(r.Context(), rateKey("use-code:ip:", a.clientIP(r)), 20, time.Minute) ||
+	if (r.Context().Value(memberBotContext{}) != true && !a.allowRate(r.Context(), rateKey("use-code:ip:", a.clientIP(r)), 60, time.Minute)) ||
 		!a.allowRate(r.Context(), rateKey("use-code:uid:", strconv.FormatInt(p.User.UID, 10)), 20, time.Minute) {
 		w.Header().Set("Retry-After", "60")
 		failWithCodeData(w, http.StatusTooManyRequests, ErrRateLimited, "卡码尝试过于频繁，每分钟最多20次，请60秒后重试", map[string]any{"retry_after_seconds": 60})

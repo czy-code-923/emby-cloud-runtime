@@ -101,30 +101,7 @@ func (a *App) handleMemberStatus(w http.ResponseWriter, r *http.Request, _ Param
 		fail(w, 502, "媒体服务暂不可达，未将故障显示为零人在线")
 		return
 	}
-	online := map[string]bool{}
-	watching := map[string]bool{}
-	playing := 0
-	now := time.Now().Unix()
-	for _, s := range sessions {
-		uid := asString(s["UserId"])
-		if uid == "" {
-			continue
-		}
-		at, e := time.Parse(time.RFC3339Nano, asString(s["LastActivityDate"]))
-		if e == nil && now-at.Unix() <= 300 {
-			online[uid] = true
-		}
-		if _, ok := embySessionNowPlaying(s); ok {
-			state, _ := s["PlayState"].(map[string]any)
-			paused, _ := state["IsPaused"].(bool)
-			online[uid] = true
-			if !paused {
-				watching[uid] = true
-				playing++
-			}
-		}
-	}
-	result := map[string]any{"online_users": len(online), "watching_users": len(watching), "playing_sessions": playing, "updated_at": now, "online_window_seconds": 300}
+	result := mediaSessionCounts(sessions, time.Now().Unix())
 	if registration := a.memberRegistrationFor(current(r).User); registration != nil {
 		result["registration"] = registration
 	}
